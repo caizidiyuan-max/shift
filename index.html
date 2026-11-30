@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-11-30-01 -->
+<!-- shift-calendar build 2026-11-30-02 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -656,6 +656,13 @@
     line-height: 1.5;
     padding: 6px 10px;
     margin: 4px 6px 0;
+  }
+  /* 2026-11-30: ふだんの「最後の筋トレ」表示。警告ではないので控えめな色にする */
+  .muscle-gap-note.show.calm {
+    background: #f1f5ee;
+    border: 1px solid #cfdcc8;
+    border-left: 5px solid #7aa36b;
+    color: #3f5537;
   }
   @keyframes ex-flash {
     0% { background-color: #fff7dc; }
@@ -1449,7 +1456,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-11-30-01';
+var APP_BUILD = '2026-11-30-02';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -4523,12 +4530,24 @@ function updateMuscleGapNote() {
   el.className = 'muscle-gap-note';   /* まず消す(高さゼロに戻す) */
   var info;
   try { info = getMuscleGapInfo(); } catch (e) { return; }
-  if (!info || !info.found) return;                   /* 記録が1件も無いときは何も出さない */
-  if (!(info.gap >= MUSCLE_GAP_WARN_DAYS)) return;    /* 2日以内。NaN のときもここで出さない */
+  /* 2026-11-30: 空いていなくても「最後にいつ筋トレをしたか」を毎回1行で出す。
+     8日以上空いたときだけ、これまでの ⚠ の知らせ(warn)の見た目にする */
+  if (!info || !info.found) {
+    el.textContent = '💪 最後の筋トレ: まだ記録なし';
+    el.className = 'muscle-gap-note show calm';
+    return;
+  }
   var p = parseDateStr(info.lastDate);
   if (!(p.m >= 1) || !(p.d >= 1)) return;             /* 日付が読めないときは出さない */
-  el.textContent = '⚠ 筋トレが' + info.gap + '日空いています(最後: ' + p.m + '月' + p.d + '日)';
-  el.className = 'muscle-gap-note show';
+  var when = p.m + '/' + p.d + '(' + WEEK_JA[dowOfDateStr(info.lastDate)] + ')';
+  if (info.gap >= MUSCLE_GAP_WARN_DAYS) {
+    el.textContent = '⚠ 筋トレが' + info.gap + '日空いています(最後: ' + when + ')';
+    el.className = 'muscle-gap-note show';
+    return;
+  }
+  var ago = info.gap === 0 ? '今日' : info.gap === 1 ? '昨日' : info.gap + '日前';
+  el.textContent = '💪 最後の筋トレ: ' + when + '・' + ago;
+  el.className = 'muscle-gap-note show calm';
 }
 
 /* weight は0.5kg刻み・reps は1以上の整数のみを許す(ピッカーの選択肢自体がそう作られているため、
