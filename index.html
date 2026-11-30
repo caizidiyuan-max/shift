@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-11-26-02 -->
+<!-- shift-calendar build 2026-11-30-01 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -746,6 +746,10 @@
     font-size: 12px; color: #6b6355; background: #eef3ff;
     border: 1px solid #b9c6ee; border-radius: 8px; padding: 8px 10px; margin: 8px 0;
   }
+  .mex-prev-head { font-weight: bold; margin-bottom: 2px; }
+  .mex-prev-set.now { color: #1b5e20; font-weight: bold; }
+  .mex-prev-set.now::before { content: '▶ '; }
+  .mex-next-set { margin-top: 4px; color: #1e40c9; font-weight: bold; }
   .mex-picker-area { display: none; }
   .mex-picker-area.show { display: block; }
   .mex-picker-row { display: flex; gap: 14px; justify-content: center; margin: 10px 0; }
@@ -1445,7 +1449,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-11-26-02';
+var APP_BUILD = '2026-11-30-01';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -4550,33 +4554,34 @@ function removeExerciseLog(dateStr, session, index) {
   saveState();
 }
 
-/* beforeDateStr・beforeSession より前(同じ日なら am→pm→normal の順で早いセッション)の中から、
-   その種目の直近の記録を1件返す。無ければ null */
-function getPreviousRecord(exerciseId, beforeDateStr, beforeSession) {
+/* 2026-11-30: 前回のセットごとの記録。
+   beforeDateStr・beforeSession より前で、その種目をやった直近の1回(日付+セッション)を探し、
+   その回の記録を追加した順に並べて返す(1件目 = 1セット目)。無ければ null。
+   保存データの形は変えない(1行 = 1セット として読むだけ) */
+function getPreviousSessionSets(exerciseId, beforeDateStr, beforeSession) {
   var order = { am: 0, pm: 1, normal: 2 };
   var beforeOrder = order.hasOwnProperty(beforeSession) ? order[beforeSession] : 2;
-  var candidates = [];
+  var best = null;
   Object.keys(state.exercise.log).forEach(function (ds) {
     if (ds > beforeDateStr) return;
     var sessionsObj = state.exercise.log[ds];
     Object.keys(sessionsObj).forEach(function (sn) {
+      if (!order.hasOwnProperty(sn)) return;
       if (ds === beforeDateStr && order[sn] >= beforeOrder) return;
-      var entries = sessionsObj[sn];
-      entries.forEach(function (entry, idx) {
-        if (entry.exerciseId !== exerciseId) return;
-        candidates.push({ date: ds, sessOrder: order[sn], idx: idx, weight: entry.weight, reps: entry.reps });
-      });
+      var sets = (sessionsObj[sn] || []).filter(function (e) { return e.exerciseId === exerciseId; });
+      if (!sets.length) return;
+      if (!best || ds > best.date || (ds === best.date && order[sn] > best.sessOrder)) {
+        best = { date: ds, sessOrder: order[sn], session: sn,
+                 sets: sets.map(function (e) { return { weight: e.weight, reps: e.reps }; }) };
+      }
     });
   });
-  if (!candidates.length) return null;
-  candidates.sort(function (a, b) {
-    if (a.date !== b.date) return a.date < b.date ? 1 : -1;      /* 日付が新しい順 */
-    if (a.sessOrder !== b.sessOrder) return b.sessOrder - a.sessOrder; /* 同日ならセッションが遅い方 */
-    return b.idx - a.idx;                                          /* 同セッション内なら後で追加した方 */
-  });
-  var top = candidates[0];
-  var def = findMuscleExerciseDef(exerciseId);
-  return { date: top.date, weight: top.weight, reps: top.reps, part: def ? def.part : '' };
+  return best;
+}
+
+/* 今のセッションで、その種目を何セット記録したか */
+function countSetsInSession(dateStr, session, exerciseId) {
+  return getExerciseLog(dateStr, session).filter(function (e) { return e.exerciseId === exerciseId; }).length;
 }
 
 /* 月間の筋トレ内訳(種目別の実施回数)。計画.md 10-8-2。
@@ -5196,17 +5201,38 @@ function renderMexExerciseButtons() {
 function selectMexExercise(exerciseId) {
   mexState.exerciseId = exerciseId;
   renderMexExerciseButtons();
-  var prev = getPreviousRecord(exerciseId, mexState.dateStr, mexState.session);
+  /* 2026-11-30: 前回をセットごとに出し、今回の「次のセット」と同じ番号の前回の値をピッカーの初期値にする。
+     前回のセット数より多くやるときは、前回の最後のセットの値を使う */
+  var prevSess = getPreviousSessionSets(exerciseId, mexState.dateStr, mexState.session);
+  var nextSetNo = countSetsInSession(mexState.dateStr, mexState.session, exerciseId) + 1;
   var noteEl = $('mex-prev-note');
-  if (prev) {
-    noteEl.textContent = '前回: ' + prev.weight + 'kg × ' + prev.reps + '回(' + prev.date + (prev.part ? '・' + prev.part : '') + ')';
+  noteEl.textContent = '';
+  var ref = null;
+  if (prevSess) {
+    var pp = parseDateStr(prevSess.date);
+    var sl = prevSess.session === 'am' ? ' 朝' : prevSess.session === 'pm' ? ' 夜' : '';
+    var head = document.createElement('div');
+    head.className = 'mex-prev-head';
+    head.textContent = '前回(' + pp.m + '/' + pp.d + sl + ')';
+    noteEl.appendChild(head);
+    prevSess.sets.forEach(function (st, i) {
+      var line = document.createElement('div');
+      line.className = 'mex-prev-set' + (i + 1 === nextSetNo ? ' now' : '');
+      line.textContent = (i + 1) + 'セット目: ' + st.weight + 'kg × ' + st.reps + '回';
+      noteEl.appendChild(line);
+    });
+    ref = prevSess.sets[Math.min(nextSetNo, prevSess.sets.length) - 1];
   } else {
-    noteEl.textContent = '記録なし';
+    noteEl.textContent = '前回の記録なし';
   }
+  var nextLine = document.createElement('div');
+  nextLine.className = 'mex-next-set';
+  nextLine.textContent = '次は ' + nextSetNo + 'セット目';
+  noteEl.appendChild(nextLine);
   $('mex-picker-area').classList.add('show');
 
-  var initW = prev ? prev.weight : 40;
-  var initR = prev ? prev.reps : 10;
+  var initW = ref ? ref.weight : 40;
+  var initR = ref ? ref.reps : 10;
   var weightPicker = createWheelPicker($('mex-weight-wheel'), buildWeightValues(), initW,
     function (v) { return v.toFixed(1); }, function (v) { mexPickerVals.weight = v; });
   var repsPicker = createWheelPicker($('mex-reps-wheel'), buildRepsValues(), initR,
@@ -5239,13 +5265,15 @@ function renderMexLogList() {
     list.appendChild(hint);
     return;
   }
+  var setNoById = {};   /* 2026-11-30: 種目ごとに「何セット目か」を数えて名前の横に出す */
   entries.forEach(function (entry, idx) {
     var def = findMuscleExerciseDef(entry.exerciseId);
+    setNoById[entry.exerciseId] = (setNoById[entry.exerciseId] || 0) + 1;
     var row = document.createElement('div');
     row.className = 'mex-log-row';
     var name = document.createElement('span');
     name.className = 'mlr-name';
-    name.textContent = def ? def.name : entry.exerciseId;
+    name.textContent = (def ? def.name : entry.exerciseId) + ' ' + setNoById[entry.exerciseId] + 'セット目';
     row.appendChild(name);
     var val = document.createElement('span');
     val.className = 'mlr-val';
@@ -5257,6 +5285,8 @@ function renderMexLogList() {
     del.addEventListener('click', function () {
       removeExerciseLog(mexState.dateStr, mexState.session, idx);
       renderMexLogList();
+      /* セット番号が変わるので、種目を選んでいれば前回の表示とピッカーも合わせ直す */
+      if (mexState.exerciseId) selectMexExercise(mexState.exerciseId);
       updateExerciseCounts();
       updateMuscleGapNote(); /* 13章: 取り消しでも同じく更新する(消した結果また空くことがある) */
       toast('記録を削除しました');
