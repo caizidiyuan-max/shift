@@ -773,6 +773,7 @@
     scroll-snap-align: center;
     font-size: 16px;
     color: #aaa;
+    cursor: pointer;
   }
   .wheel-item.wheel-center { color: var(--navy); font-weight: bold; font-size: 19px; }
   .wheel-center-line {
@@ -5106,6 +5107,13 @@ function createWheelPicker(container, values, initialValue, formatFn, onChange) 
     el.textContent = formatFn ? formatFn(v) : String(v);
     container.appendChild(el);
     return el;
+  });
+  /* グレーの数字をタップしたら、その数字を中央に動かして選ぶ(2026-12-13 追加)。
+     スクロールが止まったあとの確定処理(下の scroll ハンドラ)がそのまま値を確定する */
+  items.forEach(function (el, i) {
+    el.addEventListener('click', function () {
+      container.scrollTo({ top: i * ITEM_H, behavior: 'smooth' });
+    });
   });
   if (line) container.appendChild(line); /* 中心線を一番上に戻す(z-indexで前面表示) */
   var padH = (180 - ITEM_H) / 2;
