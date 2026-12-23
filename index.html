@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-02 -->
+<!-- shift-calendar build 2026-12-24-03 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -617,6 +617,13 @@
   .ex-row.ex-row-today .rec-label { color: #fff; }
   /* 2026-12-24: 目標数・筋トレ回数の表示は消す(復活させるかもしれないので要素と更新処理は残し、見えなくするだけ) */
   #ex-feel-box, .ex-muscle-line { display: none; }
+  .mpp-row { display:flex; align-items:baseline; gap:8px; padding:8px 10px; margin:6px 0; border-radius:10px; border-left:6px solid hsl(var(--h),60%,50%); background:hsl(var(--h),70%,96%); font-size:15px; }
+  .mpp-row .mpp-name { font-weight:bold; min-width:2.4em; }
+  .mpp-row .mpp-el { font-weight:bold; }
+  .mpp-row .mpp-d { color:#777; font-size:12px; }
+  .mpp-row.next { background:hsl(var(--h),75%,88%); box-shadow:0 1px 5px rgba(0,0,0,.25); font-size:17px; }
+  .mpp-row .mpp-badge { margin-left:auto; background:#d9372b; color:#fff; border-radius:6px; padding:1px 7px; font-size:12px; font-weight:bold; }
+  .mpp-row.warn .mpp-el { color:#c0392b; }
   .sch-row { display:flex; align-items:baseline; gap:8px; padding:8px 10px; margin:6px 0; border-radius:10px; border-left:6px solid #bbb; background:#f4f4f4; color:#666; font-size:14px; }
   .sch-row .sch-tag { flex:0 0 auto; font-weight:bold; font-size:13px; min-width:2.6em; }
   .sch-row.today { border-left-color:#d9372b; background:#fff0ee; color:#222; font-size:17px; font-weight:bold; box-shadow:0 1px 4px rgba(217,55,43,.25); }
@@ -1308,6 +1315,8 @@
 
   <!-- ===== 昨日・今日の予定(2026-08-12 追加、2026-08-13 昨日・今日に変更。運動予定一覧の上に出して、
        予定を見るためにカレンダーまで戻らなくて済むように。2026-09-14: この上にあった旧「明日の準備」欄は計画.md 17章で廃止) ===== -->
+  <div class="step" style="margin-top:14px;">💪 部位ごとの前回(いちばん空いている部位が次)</div>
+  <div id="muscle-part-panel"></div>
   <div class="step" style="margin-top:14px;">📅 昨日・今日・明日の予定</div>
   <div id="schedule-today-tomorrow"></div>
 
@@ -1493,7 +1502,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-02';
+var APP_BUILD = '2026-12-24-03';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -5832,6 +5841,65 @@ function scheduleSummaryFor(day) {
   return parts.join(' ');
 }
 
+/* 胸・背中・脚それぞれの最後に実施した日時と、いまからの経過(何日何時間前)を出す(2026-12-24)。
+   記録した種目の部位(MEX_GROUPS)から求めるので、新しい入力は要らない。
+   いちばん日が経っている部位に「次はこれ」を付け、7日(168時間)以上は赤字にする。
+   時刻(at)の無い古い記録は、その日の終わりを基準にした約日数で出す */
+function getMusclePartLastInfo() {
+  var res = [];
+  for (var g = 0; g < 3; g++) res.push({ g: g, ds: null, at: 0 });
+  Object.keys(state.exercise.log).forEach(function (ds) {
+    var mo = state.exercise.log[ds];
+    Object.keys(mo).forEach(function (sess) {
+      (mo[sess] || []).forEach(function (e) {
+        var def = findMuscleExerciseDef(e.exerciseId);
+        if (!def) return;
+        var g = mexGroupIndexOf(def);
+        if (g > 2) return;
+        var r = res[g];
+        var at = e.at || 0;
+        if (r.ds === null || ds > r.ds || (ds === r.ds && at > r.at)) { r.ds = ds; r.at = at; }
+      });
+    });
+  });
+  return res;
+}
+function renderMusclePartPanel() {
+  var box = $('muscle-part-panel');
+  if (!box) return;
+  box.textContent = '';
+  var info = getMusclePartLastInfo();
+  var now = Date.now();
+  info.forEach(function (r) {
+    if (r.ds === null) { r.ms = Infinity; return; }
+    var p = parseDateStr(r.ds);
+    var base = r.at || new Date(p.y, p.m - 1, p.d, 23, 59).getTime();
+    r.ms = Math.max(0, now - base);
+    r.exact = !!r.at;
+  });
+  var next = 0;
+  info.forEach(function (r, i) { if (r.ms > info[next].ms) next = i; });
+  info.forEach(function (r, i) {
+    var gdef = MEX_GROUPS[r.g];
+    var row = document.createElement('div');
+    row.className = 'mpp-row' + (i === next ? ' next' : '') + (r.ms >= 7 * 86400000 ? ' warn' : '');
+    row.style.setProperty('--h', gdef.hue);
+    var nm = document.createElement('span'); nm.className = 'mpp-name'; nm.textContent = gdef.label;
+    var el = document.createElement('span'); el.className = 'mpp-el';
+    var d = document.createElement('span'); d.className = 'mpp-d';
+    if (r.ds === null) { el.textContent = '記録なし'; }
+    else {
+      var mins = Math.floor(r.ms / 60000), days = Math.floor(mins / 1440), hrs = Math.floor((mins % 1440) / 60);
+      el.textContent = (r.exact ? '' : '約') + (days > 0 ? days + '日' + (r.exact ? hrs + '時間' : '') : (hrs > 0 ? hrs + '時間' : mins + '分')) + '前';
+      var pp = parseDateStr(r.ds);
+      d.textContent = '(' + pp.m + '/' + pp.d + ')';
+    }
+    row.appendChild(nm); row.appendChild(el); row.appendChild(d);
+    if (i === next) { var b = document.createElement('span'); b.className = 'mpp-badge'; b.textContent = '次はこれ'; row.appendChild(b); }
+    box.appendChild(row);
+  });
+}
+
 /* 運動予定一覧の上に昨日・今日・明日の予定を3行で出す(2026-08-12 追加、2026-08-13 昨日・今日に変更。
    予定を見るのにカレンダーまでスクロールし直さなくて済むように、というユーザー要望。
    下方向にスクロールしても月末の日付一覧まで進んでしまい、今日の欄に
@@ -5840,6 +5908,7 @@ function scheduleSummaryFor(day) {
    getPackingDay()(翌日)をそのまま流用する。関数名は変更しない。
    2026-09-14: 旧「明日の準備」欄の廃止(計画.md 17章)に伴い、renderExercise() の末尾から直接呼ぶようにした) */
 function renderScheduleTodayTomorrow() {
+  try { renderMusclePartPanel(); } catch (e) { /* 表示だけなので失敗しても続ける */ }
   var box = $('schedule-today-tomorrow');
   if (!box) return;
   box.textContent = '';
