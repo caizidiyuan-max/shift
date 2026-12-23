@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-06 -->
+<!-- shift-calendar build 2026-12-24-07 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -617,23 +617,27 @@
   .ex-row.ex-row-today .rec-label { color: #fff; }
   /* 2026-12-24: 目標数・筋トレ回数の表示は消す(復活させるかもしれないので要素と更新処理は残し、見えなくするだけ) */
   #ex-feel-box, .ex-muscle-line { display: none; }
-  .mpp-row { display:flex; align-items:baseline; gap:8px; padding:8px 10px; margin:6px 0; border-radius:10px; border-left:6px solid hsl(var(--h),60%,50%); background:hsl(var(--h),70%,96%); font-size:15px; }
-  .mpp-row .mpp-name { font-weight:bold; min-width:2.4em; }
-  .mpp-row .mpp-el { font-weight:bold; }
-  .mpp-row .mpp-d { color:#777; font-size:12px; }
-  .mpp-row.next { background:hsl(var(--h),75%,88%); box-shadow:0 1px 5px rgba(0,0,0,.25); font-size:17px; }
-  .mpp-row .mpp-badge { margin-left:auto; background:#d9372b; color:#fff; border-radius:6px; padding:1px 7px; font-size:12px; font-weight:bold; }
-  .mpp-row.warn .mpp-el { color:#b8860b; }
-  .mpp-row.warn { border-right:8px solid #f1c40f; }
-  .mpp-row.danger .mpp-el { color:#c0392b; }
-  .mpp-row.danger { border-right:8px solid #d9372b; }
-  .sch-row { display:flex; align-items:baseline; gap:8px; padding:8px 10px; margin:6px 0; border-radius:10px; border-left:6px solid #bbb; background:#f4f4f4; color:#666; font-size:14px; }
-  .sch-row .sch-tag { flex:0 0 auto; font-weight:bold; font-size:13px; min-width:2.6em; }
-  .sch-row.today { border-left-color:#d9372b; background:#fff0ee; color:#222; font-size:17px; font-weight:bold; box-shadow:0 1px 4px rgba(217,55,43,.25); }
-  .sch-row.today .sch-tag { color:#fff; background:#d9372b; border-radius:6px; padding:1px 6px; min-width:0; }
-  .sch-row.tomorrow { border-left-color:#2f6fd0; background:#eef4ff; color:#223; }
-  .sch-row.tomorrow .sch-tag { color:#2f6fd0; }
-  .sch-row.yesterday { opacity:.75; }
+  /* 部位の1行(2026-12-24)。ふだんは「次にやる部位」だけ。押すとほかの部位も出る */
+  .mpp-row { display:flex; align-items:baseline; gap:8px; width:100%; box-sizing:border-box; padding:7px 10px; margin:6px 0 0; border:0; border-left:6px solid hsl(var(--h),60%,50%); border-radius:8px; background:hsl(var(--h),70%,94%); color:var(--ink,#222); font-size:14px; font-family:inherit; text-align:left; }
+  .mpp-row.next { font-size:16px; }
+  .mpp-row .mpp-name { font-weight:bold; white-space:nowrap; }
+  .mpp-row .mpp-el { font-weight:bold; white-space:nowrap; }
+  .mpp-row .mpp-pre { font-size:12px; color:#666; white-space:nowrap; }
+  .mpp-row .mpp-more { margin-left:auto; font-size:12px; color:#666; white-space:nowrap; }
+  .mpp-row.warn .mpp-el { color:#7a5a00; background:#ffe58a; border-radius:4px; padding:0 4px; }
+  .mpp-row.danger .mpp-el { color:#fff; background:#c62828; border-radius:4px; padding:0 4px; }
+  /* 予定のダイヤル(2026-12-24)。中央の1日だけ大きく、前後の日は細く薄く。上下に動かして見る */
+  .sch-dial { position:relative; height:112px; overflow-y:scroll; overscroll-behavior:contain; scroll-snap-type:y mandatory; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .sch-dial::-webkit-scrollbar { display:none; }
+  .sch-dial::before, .sch-dial::after { content:''; display:block; height:32px; }
+  .sch-item { box-sizing:border-box; height:48px; scroll-snap-align:center; display:flex; align-items:center; gap:8px; padding:0 10px; border-radius:10px; color:#8a857a; font-size:12px; font-weight:300; cursor:pointer; }
+  .sch-item .sch-tag { flex:0 0 auto; white-space:nowrap; }
+  .sch-item .sch-body { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sch-item.center { background:#eef1fa; color:var(--navy); font-size:15px; font-weight:bold; }
+  .sch-item.center .sch-body { white-space:normal; line-height:1.3; max-height:2.6em; }
+  .sch-item.center.today { background:var(--navy); color:#fff; font-size:17px; }
+  .sch-item.center.today .sch-body { font-size:16px; }
+  #sheet-exercise > h2 { display:none; }   /* 上の場所を取らないように。月の表示が見出しの代わり */
   .ex-count-box {
     background: #eef3ff;
     border: 1px solid #b9c6ee;
@@ -683,7 +687,7 @@
   }
   .ex-count-box.flash { animation: ex-flash .6s ease; }
   .ex-muscle-line { margin-bottom: 10px; }
-  #ex-list { max-height: 62vh; overflow-y: auto; }
+  #ex-list { max-height: calc(88vh - 280px); min-height: 240px; overflow-y: auto; margin-top: 8px; }
   .ex-row { border-bottom: 1px solid var(--line); padding: 4px 2px; }
   .ex-row.ex-row-off { background: #f2f2f2; }
   .ex-row-head { display: flex; align-items: center; font-size: 13px; gap: 6px; flex-wrap: nowrap; }
@@ -1318,10 +1322,8 @@
 
   <!-- ===== 昨日・今日の予定(2026-08-12 追加、2026-08-13 昨日・今日に変更。運動予定一覧の上に出して、
        予定を見るためにカレンダーまで戻らなくて済むように。2026-09-14: この上にあった旧「明日の準備」欄は計画.md 17章で廃止) ===== -->
-  <div class="step" style="margin-top:14px;">💪 部位ごとの前回(いちばん空いている部位が次)</div>
+  <div class="sch-dial" id="schedule-dial" aria-label="日ごとの予定(上下に動かすと前後の日が見えます)"></div>
   <div id="muscle-part-panel"></div>
-  <div class="step" style="margin-top:14px;">📅 昨日・今日・明日の予定</div>
-  <div id="schedule-today-tomorrow"></div>
 
   <div id="ex-list"></div>
 </div>
@@ -1505,7 +1507,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-06';
+var APP_BUILD = '2026-12-24-07';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -1656,7 +1658,12 @@ var DEFAULT_FOODS = [
   { id: 'f10', name: 'おくら',                      unit: '20g',        unitGrams: 20,  kcal: 5,   p: 4,   f: 0,   c: 13,  fav: false },
   /* にんじん: 八訂「にんじん 根 皮つき 生」100g = 35kcal / P0.7 / F0.2 / C9.3 を 20gぶんで換算(2026-08-08追加)。
      出典: https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=6_06212_7 */
-  { id: 'f11', name: 'にんじん',                    unit: '20g',        unitGrams: 20,  kcal: 7,   p: 1,   f: 0,   c: 19,  fav: false }
+  { id: 'f11', name: 'にんじん',                    unit: '20g',        unitGrams: 20,  kcal: 7,   p: 1,   f: 0,   c: 19,  fav: false },
+  /* かぼちゃ・大根(2026-12-24追加)。大きさに幅があるので真ん中の重さを1つぶんにし、実際の重さは「g」で入れる。
+     かぼちゃ1/4 = 300〜500g → 400g。八訂「西洋かぼちゃ 果実 生」100g = 78kcal / P1.9 / F0.3 / C20.6
+     大根の上部分 = 300〜800g → 550g。八訂「だいこん 根 皮つき 生」100g = 15kcal / P0.5 / F0.1 / C4.1 */
+  { id: 'f12', name: 'かぼちゃ 1/4個',              unit: '1/4個(400g)', unitGrams: 400, kcal: 312, p: 76,  f: 12,  c: 824, fav: false },
+  { id: 'f13', name: '大根 上部分',                 unit: '本ぶん(550g)', unitGrams: 550, kcal: 83,  p: 28,  f: 6,   c: 226, fav: false }
 ];
 
 /* 今日の習慣(11章8番・第3弾を前倒し)。既定5項目(11-2の⑥で確定)+「22時就寝」を追加した6項目(2026-07-28 ユーザー指示)。
@@ -1807,6 +1814,8 @@ function sanitizeMigrations(src) {
   if (src.hideLegPress202612 === true) out.hideLegPress202612 = true;
   /* 2026-12-23: インクラインの名前変更とベンチプレスの並び替え済みの印 */
   if (src.chestTweak202612 === true) out.chestTweak202612 = true;
+  /* 2026-12-24: 食品2つ(かぼちゃ・大根)を足し済みの印 */
+  if (src.foods202612 === true) out.foods202612 = true;
   return out;
 }
 
@@ -2245,6 +2254,30 @@ function migrateChestTweak202612(quiet) {
   return false;
 }
 
+/* 2026-12-24: 食品にかぼちゃ・大根を足す。1回だけ実行(あとで本人が消しても復活させない) */
+function migrateAddFoods202612(quiet) {
+  if (stateLoadFailed) return true;
+  if (!state.migrations || typeof state.migrations !== 'object'
+      || Array.isArray(state.migrations)) state.migrations = {};
+  if (state.migrations.foods202612 === true) return true;
+  var before = state.diet.foods;
+  var add = DEFAULT_FOODS.filter(function (f) {
+    return (f.id === 'f12' || f.id === 'f13') && !before.some(function (x) { return x.id === f.id; });
+  }).map(function (f) {
+    return { id: f.id, name: f.name, unit: f.unit, unitGrams: f.unitGrams,
+             kcal: f.kcal, p: f.p, f: f.f, c: f.c, fav: f.fav };
+  });
+  state.diet.foods = before.concat(add);
+  state.migrations.foods202612 = true;
+  if (saveStateChecked()) return true;
+  state.migrations.foods202612 = false;   /* 保存できなかったときは次に開いたとき入れ直す */
+  state.diet.foods = before;
+  if (quiet !== true) {
+    showSaveWarning('この端末に保存できませんでした。空き容量やプライベートモードを確認してください(次に開いたとき入れ直します)');
+  }
+  return false;
+}
+
 migrateToToho(true);
 /* 23章: 東邦の入れ替えの「あと」に置く(上書きの順番を変えないため) */
 migrateMuscleToFriday();
@@ -2252,6 +2285,7 @@ migrateFeelToU34();
 migrateAddMuscleEx202611();
 migrateHideLegPress202612();
 migrateChestTweak202612();
+migrateAddFoods202612();
 
 /* ================= 便利関数 ================= */
 function $(id) { return document.getElementById(id); }
@@ -4211,6 +4245,7 @@ $('ex-next').addEventListener('click', function () {
 
 /* 今日の行が見える位置まで一覧をスクロールする(問題45) */
 function scrollExerciseToToday() {
+  centerScheduleDial();
   var t = new Date();
   if (t.getFullYear() !== cur.y || (t.getMonth() + 1) !== cur.m) {
     $('ex-list').scrollTop = 0;
@@ -4538,6 +4573,13 @@ function isMuscleScheduleYM(ym) {
        ・昨日までで s=3 → 今日は休み / それより空いていれば今日からまた1日目
    予定日は「やった日・やる日」。休みの日は予定日に入らない */
 var MUSCLE_CYCLE_STREAK = 3;
+/* このサイクルを使い始めた日。これ以降の過ぎた日は、金曜ルールではなく「記録がある日」を予定日とみなす
+   (そうしないと、やって✓を付けた日が翌日に予定外の扱いになり、やっていない金曜が予定日に戻ってしまう) */
+var MUSCLE_CYCLE_START = '2026-12-24';
+function isPastCycleDayUsed(ds) {
+  var p = parseDateStr(ds);
+  return loggedMuscleSessionsOf(ds).length > 0 || getMuscleState(ymKey(p.y, p.m), p.d) !== null;
+}
 var muscleCycleCache = { key: '', set: null };
 function todayDateStr() {
   var t = new Date();
@@ -4579,11 +4621,14 @@ function ensureMuscleScheduleUpTo(targetYM) {
   if (!isMuscleScheduleYM(targetYM)) return [];
   var today = todayDateStr();
   var cyc = getMuscleCycleSet();
-  var want = fridaysOfMonth(targetYM).filter(function (d) { return targetYM + '-' + pad2(+d) < today; });
+  var want = fridaysOfMonth(targetYM).filter(function (d) {
+    var fds = targetYM + '-' + pad2(+d);
+    return fds < today && fds < MUSCLE_CYCLE_START;
+  });
   var dimN = daysInMonth(+targetYM.slice(0, 4), +targetYM.slice(5, 7));
   for (var dd = 1; dd <= dimN; dd++) {
     var cds = targetYM + '-' + pad2(dd);
-    if (cds >= today && cyc[cds] && want.indexOf(String(dd)) < 0) want.push(String(dd));
+    if (cds >= today ? cyc[cds] : (cds >= MUSCLE_CYCLE_START && isPastCycleDayUsed(cds))) want.push(String(dd));
   }
   var have = state.exercise.muscle[targetYM];
   var same = Array.isArray(have) && have.length === want.length
@@ -4617,6 +4662,10 @@ function getMuscleSessionsOf(dateStr) {
     var lg = loggedMuscleSessionsOf(dateStr);
     if (cs[dateStr]) return lg.length ? lg : ['am'];   /* 基本は毎日朝。夜は友達と行く日だけ(記録画面で追加) */
     return lg;
+  }
+  if (dateStr >= MUSCLE_CYCLE_START) {
+    var past = loggedMuscleSessionsOf(dateStr);
+    return past.length ? past : (isPastCycleDayUsed(dateStr) ? ['am'] : []);
   }
   if (dowOfDateStr(dateStr) === 5) return ['am', 'pm'];
 
@@ -5900,71 +5949,75 @@ function scheduleSummaryFor(day) {
   var closure = state.exercise.closureDays[ym] || [];
   var res = getFeelcycleCount(ds, shEntry, closure.indexOf(String(day.d)) >= 0);
   if (res.count > 0) parts.push('🚴' + feelSlotsLabel(res));
-  if (packingMuscleTomorrow(day)) {
-    var rp = '';
-    try { rp = recommendMusclePart(ds); } catch (e) { rp = ''; }
-    parts.push('💪筋トレ予定' + (rp ? '(' + rp + ')' : ''));
+  /* 筋トレ: やった日は実際の部位、これからの日は割り当てた部位か「休み」。やらなかった過去の日は何も出さない */
+  if (didMuscleOn(ds)) parts.push('💪' + loggedMusclePartsOf(ds) + '✓');
+  else if (ds >= todayDateStr()) {
+    var rp = recommendMusclePart(ds);
+    parts.push(rp ? '💪' + rp : '💪休み');
   }
   var recur = recurringLabelsFor(day.y, day.m, day.d);
   if (recur.length) parts.push('🔁 ' + recur.join('・'));
   return parts.join(' ');
 }
 
-/* 胸・背中・脚それぞれの最後に実施した日時と、いまからの経過(何日何時間前)を出す(2026-12-24)。
+/* 胸・背中・脚それぞれの、最後に入力した日時(2026-12-24)。
    記録した種目の部位(MEX_GROUPS)から求めるので、新しい入力は要らない。
-   いちばん日が経っている部位に「次はこれ」を付け、7日(168時間)以上は赤字にする。
-   時刻(at)の無い古い記録は、その日の終わりを基準にした約日数で出す */
+   時刻(at)の無い記録(古い記録・あとから入れた過去の日)は、朝・指定なし=8時、夜=19時とみなし、
+   exact:false にして画面では「約」を付ける */
 function getMusclePartLastInfo() {
   var res = [];
-  for (var g = 0; g < 3; g++) res.push({ g: g, ds: null, at: 0 });
+  for (var g = 0; g < 3; g++) res.push({ g: g, ds: null, ts: 0, exact: false });
   Object.keys(state.exercise.log).forEach(function (ds) {
     var mo = state.exercise.log[ds];
+    var p = parseDateStr(ds);
     Object.keys(mo).forEach(function (sess) {
+      var guess = new Date(p.y, p.m - 1, p.d, sess === 'pm' ? 19 : 8).getTime();
       (mo[sess] || []).forEach(function (e) {
         var def = findMuscleExerciseDef(e.exerciseId);
         if (!def) return;
-        var g = mexGroupIndexOf(def);
-        if (g > 2) return;
-        var r = res[g];
-        var at = e.at || 0;
-        if (r.ds === null || ds > r.ds || (ds === r.ds && at > r.at)) { r.ds = ds; r.at = at; }
+        var r = res[mexGroupIndexOf(def)];
+        if (!r) return;   /* その他 */
+        var ts = e.at || guess;
+        if (r.ds === null || ts > r.ts) { r.ds = ds; r.ts = ts; r.exact = !!e.at; }
       });
     });
   });
   return res;
 }
+function musclePartElapsedText(r) {
+  if (r.ds === null) return '記録なし';
+  var mins = Math.max(0, Math.floor((Date.now() - r.ts) / 60000));
+  var days = Math.floor(mins / 1440), hrs = Math.floor((mins % 1440) / 60);
+  return (r.exact ? '' : '約') + (days > 0 ? days + '日' + hrs + '時間' : hrs > 0 ? hrs + '時間' : r.exact ? mins + '分' : '1時間以内');
+}
+/* いちばん空いている部位だけを1行で出す。押すとほかの2部位も出る(筋肉痛で入れ替えたいとき用) */
+var musclePartOpen = false;
 function renderMusclePartPanel() {
   var box = $('muscle-part-panel');
   if (!box) return;
   box.textContent = '';
-  var info = getMusclePartLastInfo();
-  var now = Date.now();
-  info.forEach(function (r) {
-    if (r.ds === null) { r.ms = Infinity; return; }
-    var p = parseDateStr(r.ds);
-    var base = r.at || new Date(p.y, p.m - 1, p.d, 23, 59).getTime();
-    r.ms = Math.max(0, now - base);
-    r.exact = !!r.at;
-  });
-  var next = 0;
-  info.forEach(function (r, i) { if (r.ms > info[next].ms) next = i; });
+  var info = getMusclePartLastInfo().sort(function (a, b) { return a.ts - b.ts || a.g - b.g; });
+  var today = todayDateStr();
+  var isToday = !!getMuscleCycleSet()[today] && !didMuscleOn(today);
   info.forEach(function (r, i) {
+    if (i > 0 && !musclePartOpen) return;
     var gdef = MEX_GROUPS[r.g];
-    var row = document.createElement('div');
-    row.className = 'mpp-row' + (i === next ? ' next' : '') + (r.ms >= 7 * 86400000 ? ' danger' : (r.ms >= 5 * 86400000 ? ' warn' : ''));
+    var ms = r.ds === null ? 0 : Date.now() - r.ts;
+    var row = document.createElement(i === 0 ? 'button' : 'div');
+    row.className = 'mpp-row' + (i === 0 ? ' next' : '') + (ms >= 7 * 86400000 ? ' danger' : ms >= 5 * 86400000 ? ' warn' : '');
     row.style.setProperty('--h', gdef.hue);
-    var nm = document.createElement('span'); nm.className = 'mpp-name'; nm.textContent = gdef.label;
-    var el = document.createElement('span'); el.className = 'mpp-el';
-    var d = document.createElement('span'); d.className = 'mpp-d';
-    if (r.ds === null) { el.textContent = '記録なし'; }
-    else {
-      var mins = Math.floor(r.ms / 60000), days = Math.floor(mins / 1440), hrs = Math.floor((mins % 1440) / 60);
-      el.textContent = (r.exact ? '' : '約') + (days > 0 ? days + '日' + (r.exact ? hrs + '時間' : '') : (hrs > 0 ? hrs + '時間' : mins + '分')) + '前';
-      var pp = parseDateStr(r.ds);
-      d.textContent = '(' + pp.m + '/' + pp.d + ')';
+    function add(cls, text) {
+      var el = document.createElement('span'); el.className = cls; el.textContent = text; row.appendChild(el);
     }
-    row.appendChild(nm); row.appendChild(el); row.appendChild(d);
-    if (i === next) { var b = document.createElement('span'); b.className = 'mpp-badge'; b.textContent = '次はこれ'; row.appendChild(b); }
+    add('mpp-name', (i === 0 ? '💪 ' + (isToday ? '今日は' : '次は') : '') + gdef.label);
+    if (r.ds !== null) add('mpp-pre', '前回から');
+    add('mpp-el', musclePartElapsedText(r));
+    if (i === 0) {
+      add('mpp-more', musclePartOpen ? '閉じる ▲' : '他の部位 ▼');
+      row.type = 'button';
+      row.setAttribute('aria-expanded', String(musclePartOpen));
+      row.addEventListener('click', function () { musclePartOpen = !musclePartOpen; renderMusclePartPanel(); });
+    }
     box.appendChild(row);
   });
 }
@@ -5975,59 +6028,76 @@ function renderMusclePartPanel() {
    実績の部位をそのまま使う。targetDs が予定日でなければ空文字 */
 function recommendMusclePart(targetDs) {
   var info = getMusclePartLastInfo();
-  var last = info.map(function (r) { return r.ds || '0000-00-00'; });
-  var t = new Date();
-  var today = dateStrOf(t.getFullYear(), t.getMonth() + 1, t.getDate());
-  var ds = targetDs < today ? targetDs : today;
+  var last = info.map(function (r) { return r.ts; });   /* 記録なし = 0 = いちばん古い */
+  var ds = todayDateStr();
   var guard = 0;
   while (ds <= targetDs && guard++ < 120) {
-    var p = parseDateStr(ds);
-    var ym = ymKey(p.y, p.m);
-    var planned = packingMuscleTomorrow({ y: p.y, m: p.m, d: p.d });
-    if (planned) {
-      var done = false;
-      info.forEach(function (r) { if (r.ds === ds) done = true; });
-      if (done && ds === targetDs) {
-        for (var k = 0; k < 3; k++) if (info[k].ds === ds) return MEX_GROUPS[k].label;
-      }
-      if (!done) {
-        var best = 0;
-        for (var i = 1; i < 3; i++) if (last[i] < last[best]) best = i;
-        if (ds === targetDs) return MEX_GROUPS[best].label;
-        last[best] = ds;
-      }
+    if (getMuscleCycleSet()[ds] && !didMuscleOn(ds)) {
+      var best = 0;
+      for (var i = 1; i < 3; i++) if (last[i] < last[best]) best = i;
+      if (ds === targetDs) return MEX_GROUPS[best].label;
+      var p = parseDateStr(ds);
+      last[best] = new Date(p.y, p.m - 1, p.d, 8).getTime();
     }
     ds = addDaysToDateStr(ds, 1);
   }
   return '';
 }
 
-/* 運動予定一覧の上に昨日・今日・明日の予定を3行で出す(2026-08-12 追加、2026-08-13 昨日・今日に変更。
-   予定を見るのにカレンダーまでスクロールし直さなくて済むように、というユーザー要望。
-   下方向にスクロールしても月末の日付一覧まで進んでしまい、今日の欄に
-   戻りにくいとの声を受けて、明日ではなく昨日を表示するようにした。
-   2026-08-14 追加: 明日の予定も見たいとの要望で「明日」行を追加。明日の日付は
-   getPackingDay()(翌日)をそのまま流用する。関数名は変更しない。
-   2026-09-14: 旧「明日の準備」欄の廃止(計画.md 17章)に伴い、renderExercise() の末尾から直接呼ぶようにした) */
+/* その日に記録した部位(「胸・背中」など)。記録が無ければ空文字 */
+function loggedMusclePartsOf(ds) {
+  var mo = state.exercise.log[ds] || {}, seen = {};
+  Object.keys(mo).forEach(function (sess) {
+    (mo[sess] || []).forEach(function (e) {
+      var def = findMuscleExerciseDef(e.exerciseId);
+      if (def) seen[mexGroupIndexOf(def)] = true;
+    });
+  });
+  return MEX_GROUPS.filter(function (g, i) { return seen[i]; }).map(function (g) { return g.label; }).join('・');
+}
+
+/* 一覧の上に出す予定のダイヤル(2026-12-24。以前の「昨日・今日・明日」3行の置き換え)。
+   開いたときは今日が中央。上下に動かすと前後の日が中央に来て大きくなる。押した日も中央に来る */
+var SCH_DIAL_BACK = 7, SCH_DIAL_AHEAD = 14, SCH_ITEM_H = 48;
+function paintScheduleDial() {
+  var dial = $('schedule-dial');
+  var idx = Math.round(dial.scrollTop / SCH_ITEM_H);
+  Array.prototype.forEach.call(dial.children, function (el, i) { el.classList.toggle('center', i === idx); });
+}
+/* 今日を中央にする。シートが閉じている間は動かせないので、開いたあとにも呼ぶ */
+function centerScheduleDial() {
+  $('schedule-dial').scrollTop = SCH_DIAL_BACK * SCH_ITEM_H;
+  paintScheduleDial();
+}
 function renderScheduleTodayTomorrow() {
   try { renderMusclePartPanel(); } catch (e) { /* 表示だけなので失敗しても続ける */ }
-  var box = $('schedule-today-tomorrow');
-  if (!box) return;
-  box.textContent = '';
-  [{ label: '昨日', day: getYesterdayDay() }, { label: '今日', day: getTodayDay() }, { label: '明日', day: getPackingDay() }].forEach(function (item) {
-    var w = WEEK_JA[new Date(item.day.y, item.day.m - 1, item.day.d).getDay()];
-    var line = document.createElement('div');
-    line.className = 'sch-row ' + (item.label === '今日' ? 'today' : item.label === '明日' ? 'tomorrow' : 'yesterday');
-    var tag = document.createElement('span');
-    tag.className = 'sch-tag';
-    tag.textContent = item.label;
-    var body = document.createElement('span');
-    body.textContent = item.day.m + '/' + item.day.d + '(' + w + ') ' + scheduleSummaryFor(item.day);
-    line.appendChild(tag);
-    line.appendChild(body);
-    box.appendChild(line);
-  });
+  var dial = $('schedule-dial');
+  dial.textContent = '';
+  var today = todayDateStr();
+  var names = { '-1': '昨日', '0': '今日', '1': '明日' };
+  for (var n = -SCH_DIAL_BACK; n <= SCH_DIAL_AHEAD; n++) {
+    (function (n) {
+      var ds = addDaysToDateStr(today, n);
+      var p = parseDateStr(ds);
+      var item = document.createElement('div');
+      item.className = 'sch-item' + (n === 0 ? ' today' : '');
+      var tag = document.createElement('span');
+      tag.className = 'sch-tag';
+      tag.textContent = (names[n] ? names[n] + ' ' : '') + p.m + '/' + p.d + '(' + WEEK_JA[dowOfDateStr(ds)] + ')';
+      var body = document.createElement('span');
+      body.className = 'sch-body';
+      body.textContent = scheduleSummaryFor(p);
+      item.appendChild(tag);
+      item.appendChild(body);
+      item.addEventListener('click', function () {
+        dial.scrollTo({ top: (n + SCH_DIAL_BACK) * SCH_ITEM_H, behavior: 'smooth' });
+      });
+      dial.appendChild(item);
+    })(n);
+  }
+  centerScheduleDial();
 }
+$('schedule-dial').addEventListener('scroll', paintScheduleDial, { passive: true });
 
 /* ================= スタンプ(下部のチップ横並び) ================= */
 function renderStampChipRow() {
@@ -7781,6 +7851,7 @@ $('backup-restore').addEventListener('click', function () {
   if (migrateAddMuscleEx202611(true) === false) restoreSaved = false;
   if (migrateHideLegPress202612(true) === false) restoreSaved = false;
   if (migrateChestTweak202612(true) === false) restoreSaved = false;
+  if (migrateAddFoods202612(true) === false) restoreSaved = false;
   $('backup-in').value = '';
   $('user-name').value = state.settings.userName;
   renderTypeList();
@@ -7816,6 +7887,7 @@ $('reset-all').addEventListener('click', function () {
   if (migrateAddMuscleEx202611(true) === false) resetSaved = false;
   if (migrateHideLegPress202612(true) === false) resetSaved = false;
   if (migrateChestTweak202612(true) === false) resetSaved = false;
+  if (migrateAddFoods202612(true) === false) resetSaved = false;
   selected = null;
   exercisePrevTotal = {};
   $('user-name').value = '';
@@ -7837,6 +7909,8 @@ $('reset-all').addEventListener('click', function () {
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState !== 'visible') return;
   try { updateMuscleGapNote(); } catch (e) { /* 失敗しても何もしない */ }
+  /* 開きっぱなしで戻ったとき、経過時間と「今日」を取り直す */
+  if ($('sheet-exercise').classList.contains('open')) renderScheduleTodayTomorrow();
 });
 
 /* ================= FEELCYCLEのメールからの反映(2026-12-23 追加) =================
