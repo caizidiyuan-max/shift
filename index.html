@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-23-01 -->
+<!-- shift-calendar build 2026-12-24-01 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -1484,7 +1484,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-23-01';
+var APP_BUILD = '2026-12-24-01';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -1710,7 +1710,9 @@ function defaultState() {
       /* muscleExercises = 筋トレ種目マスタ(2026-08-13 追加)。log = 実施記録(重量・回数)。
          既存の closureDays/muscle/muscleAnchor/records はいっさい変更しない(計画.md 10-8-1) */
       muscleExercises: DEFAULT_MUSCLE_EXERCISES.map(cloneMuscleExercise),
-      log: {} },
+      log: {},
+      /* mailSync = メール反映の控え(2026-12-23 追加)。日付→{df,dx,af,ax}。詳細は applyFeelcycleMailSync */
+      mailSync: {} },
     /* diet = ダイエット・食事管理(2026-07-28 追加)。既存キーには触らない */
     diet: defaultDiet(),
     /* monthlyDone = 「毎月やる用事を、その月は何日に終えたか」(2026-10-03 追加。計画.md 20-2)。
@@ -2935,7 +2937,7 @@ function setNote(ym, d, text) {
 /* 運動予定(exercise)を洗浄。壊れた形は初期値(空)に戻す(問題2と同じ二段構えの入口洗浄) */
 function sanitizeExercise(src) {
   var out = { closureDays: {}, muscle: {}, muscleAnchor: null, confirmedMonths: [], records: {},
-    muscleExercises: DEFAULT_MUSCLE_EXERCISES.map(cloneMuscleExercise), log: {} };
+    muscleExercises: DEFAULT_MUSCLE_EXERCISES.map(cloneMuscleExercise), log: {}, mailSync: {} };
   if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
   function sanitizeDayMap(v) {
     var o = {};
@@ -3040,6 +3042,15 @@ function sanitizeExercise(src) {
   }
   out.muscleExercises = sanitizeMuscleExercises(src.muscleExercises);
   out.log = sanitizeExerciseLog(src.log, out.muscleExercises);
+  /* メール反映の控え(2026-12-23)。日付 "YYYY-MM-DD" → {df,dx,af,ax} はどれも 0〜20 の整数だけ認める */
+  if (src.mailSync && typeof src.mailSync === 'object' && !Array.isArray(src.mailSync)) {
+    Object.keys(src.mailSync).forEach(function (ds) {
+      var r = src.mailSync[ds];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(ds) || !r || typeof r !== 'object') return;
+      function n20(v) { v = (typeof v === 'number' && isFinite(v)) ? Math.floor(v) : 0; return v < 0 ? 0 : (v > 20 ? 20 : v); }
+      out.mailSync[ds] = { df: n20(r.df), dx: n20(r.dx), af: n20(r.af), ax: n20(r.ax) };
+    });
+  }
   return out;
 }
 
@@ -7642,6 +7653,88 @@ document.addEventListener('visibilitychange', function () {
   try { updateMuscleGapNote(); } catch (e) { /* 失敗しても何もしない */ }
 });
 
+/* ================= FEELCYCLEのメールからの反映(2026-12-23 追加) =================
+   別の仕組み(定期実行)が、FEELCYCLEの予約メールを読んで feelcycle-sync.json を更新する。
+   中身は「日付・開始と終了の時刻・予約中かキャンセルか」だけ(名前・店舗・バイク番号は入れない)。
+   アプリはそれを読んで、次の決まりで記録に反映する。
+     ・予約中で、終わりの時刻を過ぎたレッスン = 受けた(済)。その日の予定の枠が空いていれば ✓ に、
+       枠が無い日や2本目以降は「予定外(🚴+)」に足す
+     ・キャンセルのメールが来たレッスンは数えない。自動で付けた分だけ取り消す
+     ・無断キャンセルは本人が手動で「休む」にする。手動で入れた記録は上書きしない
+   「何を自動で付けたか」は state.exercise.mailSync に控える(df/dx=前回見たメール上の数、af/ax=自分が付けた分)。
+   メールの内容が変わったときだけ動くので、あとから本人が直した記録を勝手に戻さない */
+var MAIL_SYNC_URL = 'feelcycle-sync.json';
+var mailSyncLast = 0;
+function applyFeelcycleMailSync(data) {
+  if (!data || !Array.isArray(data.bookings)) return 0;
+  var now = new Date();
+  var byDate = {};
+  data.bookings.forEach(function (b) {
+    if (!b || typeof b !== 'object') return;
+    var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b.date || '');
+    var em = /^(\d{1,2}):(\d{2})$/.exec(b.end || '');
+    if (!dm || !em) return;
+    if (b.status !== 'booked' && b.status !== 'cancelled') return;
+    if (!byDate[b.date]) byDate[b.date] = 0;     /* キャンセルだけの日も、取り消しのために表に載せる */
+    if (b.status !== 'booked') return;
+    var endAt = new Date(+dm[1], +dm[2] - 1, +dm[3], +em[1], +em[2]);
+    if (endAt <= now) byDate[b.date]++;
+  });
+  if (!state.exercise.mailSync) state.exercise.mailSync = {};
+  var plans = {};
+  var changed = 0;
+  Object.keys(byDate).forEach(function (ds) {
+    var p = parseDateStr(ds);
+    var ym = ymKey(p.y, p.m);
+    if (!isU34Date(ds)) return;                   /* U34より前の月は対象外(1日2回までの古い数え方のため) */
+    var n = byDate[ds];
+    var shEntry = normShift((state.shifts[ym] || {})[String(p.d)]);
+    var closure = state.exercise.closureDays[ym] || [];
+    if (!plans[ym]) plans[ym] = computeFeelcycleBoostPlan(ym);
+    var res = getFeelcycleCountBoosted(ds, shEntry, closure.indexOf(String(p.d)) >= 0, plans[ym]);
+    var desiredFeel = (n >= 1 && res.count >= 1) ? 1 : 0;
+    var desiredExtra = n - desiredFeel;
+    var rec = state.exercise.mailSync[ds] || { df: 0, dx: 0, af: 0, ax: 0 };
+    var cur;
+    if (desiredFeel !== rec.df) {
+      cur = getFeelState(ym, p.d, 0);
+      if (desiredFeel === 1) {
+        if (cur === null) { setFeelState(ym, p.d, 0, 'done'); rec.af = 1; }   /* 手動の ✓/休む があれば触らない */
+      } else {
+        if (rec.af === 1 && cur === 'done') setFeelState(ym, p.d, 0, 'done');   /* 同じ値をもう一度 = 取り消し */
+        rec.af = 0;
+      }
+      rec.df = desiredFeel; changed++;
+    }
+    if (desiredExtra !== rec.dx) {
+      var curExtra = getExtraCount(ym, p.d);
+      var manual = Math.max(0, curExtra - rec.ax);           /* 自分で足した分以外 = 本人が入れた分 */
+      var ours = Math.max(0, desiredExtra - manual);
+      setExtraCount(ym, p.d, manual + ours);
+      rec.ax = ours; rec.dx = desiredExtra; changed++;
+    }
+    state.exercise.mailSync[ds] = rec;
+  });
+  if (changed) saveState();
+  return changed;
+}
+function syncFeelcycleFromMail() {
+  var nowMs = Date.now();
+  if (nowMs - mailSyncLast < 30000) return;     /* 戻るたびに何度も読まない */
+  mailSyncLast = nowMs;
+  if (typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return;
+  fetch(MAIL_SYNC_URL + '?t=' + nowMs, { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (data) {
+      var n = applyFeelcycleMailSync(data);
+      if (n > 0) {
+        try { updateExerciseCounts(); render(); } catch (e) { /* 描画に失敗しても記録は保存済み */ }
+        toast('FEELCYCLEのメールから ' + n + ' 件を反映しました');
+      }
+    })
+    .catch(function () { /* 読めなくても何もしない(オフライン・ファイル未作成) */ });
+}
+
 /* ================= 起動 ================= */
 (function init() {
   /* 2026-10-03(前回の問題7): 設定画面の一番下に版番号を文字で出す。
@@ -7663,6 +7756,10 @@ document.addEventListener('visibilitychange', function () {
     $('user-name').focus();
     toast('最初にシフト表上のお名前を登録してください(この端末の中だけに保存されます)');
   }
+  syncFeelcycleFromMail();
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') syncFeelcycleFromMail();
+  });
 })();
 </script>
 </body>
