@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-03 -->
+<!-- shift-calendar build 2026-12-24-04 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -623,7 +623,10 @@
   .mpp-row .mpp-d { color:#777; font-size:12px; }
   .mpp-row.next { background:hsl(var(--h),75%,88%); box-shadow:0 1px 5px rgba(0,0,0,.25); font-size:17px; }
   .mpp-row .mpp-badge { margin-left:auto; background:#d9372b; color:#fff; border-radius:6px; padding:1px 7px; font-size:12px; font-weight:bold; }
-  .mpp-row.warn .mpp-el { color:#c0392b; }
+  .mpp-row.warn .mpp-el { color:#b8860b; }
+  .mpp-row.warn { border-right:8px solid #f1c40f; }
+  .mpp-row.danger .mpp-el { color:#c0392b; }
+  .mpp-row.danger { border-right:8px solid #d9372b; }
   .sch-row { display:flex; align-items:baseline; gap:8px; padding:8px 10px; margin:6px 0; border-radius:10px; border-left:6px solid #bbb; background:#f4f4f4; color:#666; font-size:14px; }
   .sch-row .sch-tag { flex:0 0 auto; font-weight:bold; font-size:13px; min-width:2.6em; }
   .sch-row.today { border-left-color:#d9372b; background:#fff0ee; color:#222; font-size:17px; font-weight:bold; box-shadow:0 1px 4px rgba(217,55,43,.25); }
@@ -1502,7 +1505,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-03';
+var APP_BUILD = '2026-12-24-04';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -5835,7 +5838,11 @@ function scheduleSummaryFor(day) {
   var closure = state.exercise.closureDays[ym] || [];
   var res = getFeelcycleCount(ds, shEntry, closure.indexOf(String(day.d)) >= 0);
   if (res.count > 0) parts.push('🚴' + feelSlotsLabel(res));
-  if (packingMuscleTomorrow(day)) parts.push('💪筋トレ予定');
+  if (packingMuscleTomorrow(day)) {
+    var rp = '';
+    try { rp = recommendMusclePart(ds); } catch (e) { rp = ''; }
+    parts.push('💪筋トレ予定' + (rp ? '(' + rp + ')' : ''));
+  }
   var recur = recurringLabelsFor(day.y, day.m, day.d);
   if (recur.length) parts.push('🔁 ' + recur.join('・'));
   return parts.join(' ');
@@ -5882,7 +5889,7 @@ function renderMusclePartPanel() {
   info.forEach(function (r, i) {
     var gdef = MEX_GROUPS[r.g];
     var row = document.createElement('div');
-    row.className = 'mpp-row' + (i === next ? ' next' : '') + (r.ms >= 7 * 86400000 ? ' warn' : '');
+    row.className = 'mpp-row' + (i === next ? ' next' : '') + (r.ms >= 7 * 86400000 ? ' danger' : (r.ms >= 5 * 86400000 ? ' warn' : ''));
     row.style.setProperty('--h', gdef.hue);
     var nm = document.createElement('span'); nm.className = 'mpp-name'; nm.textContent = gdef.label;
     var el = document.createElement('span'); el.className = 'mpp-el';
@@ -5898,6 +5905,36 @@ function renderMusclePartPanel() {
     if (i === next) { var b = document.createElement('span'); b.className = 'mpp-badge'; b.textContent = '次はこれ'; row.appendChild(b); }
     box.appendChild(row);
   });
+}
+
+/* 筋トレ予定日にどの部位をやるかの自動割り当て(2026-12-24)。
+   まだやっていない予定日を順に見て、そのときいちばん空いている部位(最終実施日が古い・記録なしは最古)を割り当て、
+   割り当てた部位はその日にやったものとして次の予定日に進む。記録済みの日(予定日でも実績がある日)は
+   実績の部位をそのまま使う。targetDs が予定日でなければ空文字 */
+function recommendMusclePart(targetDs) {
+  var info = getMusclePartLastInfo();
+  var last = info.map(function (r) { return r.ds || '0000-00-00'; });
+  var t = new Date();
+  var today = dateStrOf(t.getFullYear(), t.getMonth() + 1, t.getDate());
+  var ds = targetDs < today ? targetDs : today;
+  var guard = 0;
+  while (ds <= targetDs && guard++ < 120) {
+    var p = parseDateStr(ds);
+    var ym = ymKey(p.y, p.m);
+    var planned = packingMuscleTomorrow({ y: p.y, m: p.m, d: p.d });
+    if (planned) {
+      var done = false;
+      info.forEach(function (r) { if (r.ds === ds) done = true; });
+      if (!done || ds === targetDs) {
+        var best = 0;
+        for (var i = 1; i < 3; i++) if (last[i] < last[best]) best = i;
+        if (ds === targetDs) return MEX_GROUPS[best].label;
+        last[best] = ds;
+      }
+    }
+    ds = addDaysToDateStr(ds, 1);
+  }
+  return '';
 }
 
 /* 運動予定一覧の上に昨日・今日・明日の予定を3行で出す(2026-08-12 追加、2026-08-13 昨日・今日に変更。
