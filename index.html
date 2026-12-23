@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-07 -->
+<!-- shift-calendar build 2026-12-24-08 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -1096,7 +1096,15 @@
   }
   .diet-stamp.pop { animation: diet-pop .6s cubic-bezier(.22,.8,.3,1.2); }
   /* 食品ボタン */
-  .food-item { margin-bottom: 8px; }
+  .food-item { margin-bottom: 8px; position: relative; padding-left: 40px; }
+  /* 並べ替えのつまみ(2026-12-24)。ここを押したまま上下に動かす。ほかの場所は今までどおり画面のスクロール */
+  .food-handle {
+    position: absolute; left: 0; top: 0; width: 36px; height: 100%; min-height: 44px;
+    border: 0; background: none; color: #8a8577; font-size: 20px; line-height: 1; padding: 0;
+    cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  .food-item.dragging { opacity: .85; outline: 2px solid var(--navy); outline-offset: 2px; border-radius: 10px; }
+  .food-item.dragging .food-handle { color: var(--navy); cursor: grabbing; }
   .food-btn {
     position: relative;
     display: block;
@@ -1365,7 +1373,7 @@
     <div class="diet-stamps" id="diet-stamps"></div>
 
     <div class="step">今日食べたもの</div>
-    <div class="hint">ボタンを押すと1つずつ増えます。右上の ✕ で0に戻ります。「g」でグラム入力もできます。</div>
+    <div class="hint">ボタンを押すと1つずつ増えます。右上の ✕ で0に戻ります。「g」でグラム入力もできます。左の ≡ を押したまま上下に動かすと並べ替えられます。</div>
     <div id="diet-foods"></div>
     <button class="btn sub small" id="diet-goto-foods">+ 食品を追加・編集する</button>
 
@@ -1507,7 +1515,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-07';
+var APP_BUILD = '2026-12-24-08';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -1816,6 +1824,8 @@ function sanitizeMigrations(src) {
   if (src.chestTweak202612 === true) out.chestTweak202612 = true;
   /* 2026-12-24: 食品2つ(かぼちゃ・大根)を足し済みの印 */
   if (src.foods202612 === true) out.foods202612 = true;
+  /* 2026-12-24: 食品の並びを手動にする前に、それまでの見た目(★が先)へそろえ済みの印 */
+  if (src.foodOrder202612 === true) out.foodOrder202612 = true;
   return out;
 }
 
@@ -2278,6 +2288,26 @@ function migrateAddFoods202612(quiet) {
   return false;
 }
 
+/* 2026-12-24: 食品の並びを手で変えられるようにした。以前は表示のたびに★を先に出していたので、
+   同じ見た目から始まるように、保存している順番を1回だけ★が先にそろえる */
+function migrateFoodOrder202612(quiet) {
+  if (stateLoadFailed) return true;
+  if (!state.migrations || typeof state.migrations !== 'object'
+      || Array.isArray(state.migrations)) state.migrations = {};
+  if (state.migrations.foodOrder202612 === true) return true;
+  var before = state.diet.foods;
+  state.diet.foods = before.filter(function (f) { return f.fav; })
+    .concat(before.filter(function (f) { return !f.fav; }));
+  state.migrations.foodOrder202612 = true;
+  if (saveStateChecked()) return true;
+  state.migrations.foodOrder202612 = false;
+  state.diet.foods = before;
+  if (quiet !== true) {
+    showSaveWarning('この端末に保存できませんでした。空き容量やプライベートモードを確認してください(次に開いたとき入れ直します)');
+  }
+  return false;
+}
+
 migrateToToho(true);
 /* 23章: 東邦の入れ替えの「あと」に置く(上書きの順番を変えないため) */
 migrateMuscleToFriday();
@@ -2286,6 +2316,7 @@ migrateAddMuscleEx202611();
 migrateHideLegPress202612();
 migrateChestTweak202612();
 migrateAddFoods202612();
+migrateFoodOrder202612();
 
 /* ================= 便利関数 ================= */
 function $(id) { return document.getElementById(id); }
@@ -6983,16 +7014,57 @@ function renderDietHabitSettings() {
   });
 }
 
-/* 食品ボタン(よく食べるものを先に)。
+/* 食品の並べ替え(2026-12-24)。つまみ(≡)を押したまま上下に動かすと、通り過ぎた食品と入れ替わる。
+   動かしている食品そのものは DOM から外さず、まわりの食品のほうを移す(外すと指の追跡が切れる端末があるため)。
+   画面の端まで持っていくと、シートが自動でスクロールする。指を離したときに1回だけ保存する */
+function startFoodDrag(item, ev, onDone) {
+  var wrap = item.parentNode, sheet = $('sheet-diet');
+  var id = ev.pointerId, y = ev.clientY, raf = 0;
+  item.classList.add('dragging');
+  function isFood(el) { return el && el.classList.contains('food-item'); }
+  function mid(el) { var r = el.getBoundingClientRect(); return r.top + r.height / 2; }
+  function place() {
+    var el;
+    while (isFood(el = item.previousElementSibling) && y < mid(el)) wrap.insertBefore(el, item.nextSibling);
+    while (isFood(el = item.nextElementSibling) && y > mid(el)) wrap.insertBefore(el, item);
+  }
+  function tick() {
+    var r = sheet.getBoundingClientRect(), edge = 70;
+    var v = y < r.top + edge ? -8 : y > r.bottom - edge ? 8 : 0;
+    if (v) { sheet.scrollTop += v; place(); }
+    raf = requestAnimationFrame(tick);
+  }
+  function move(e) { if (e.pointerId === id) { y = e.clientY; place(); } }
+  function end(e) {
+    if (e.pointerId !== id) return;
+    cancelAnimationFrame(raf);
+    document.removeEventListener('pointermove', move);
+    document.removeEventListener('pointerup', end);
+    document.removeEventListener('pointercancel', end);
+    item.classList.remove('dragging');
+    onDone();
+  }
+  document.addEventListener('pointermove', move);
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+  raf = requestAnimationFrame(tick);
+}
+/* 画面の並びを食品マスタの順番に写して保存する */
+function saveFoodOrderFrom(wrap) {
+  var pos = {};
+  Array.prototype.forEach.call(wrap.querySelectorAll('.food-item'), function (el, i) { pos[el.dataset.fid] = i; });
+  state.diet.foods.sort(function (a, b) { return pos[a.id] - pos[b.id]; });
+  saveState();
+}
+
+/* 食品ボタン(state.diet.foods の順。並べ替えは左のつまみで行う)。
    各ボタンのサブテキストに「あと約◯g食べられるか」を統合表示する(2026-08-08。旧・独立セクション「あと何が食べられるか」を統合して行数を詰めた) */
 function renderDietFoods(ym, d) {
   var wrap = $('diet-foods');
   wrap.textContent = '';
   var meals = (state.diet.meals[ym] || {})[String(d)] || {};
   var grams = (state.diet.mealsGrams[ym] || {})[String(d)] || {};
-  var foods = state.diet.foods.slice().sort(function (a, b) {
-    return (b.fav ? 1 : 0) - (a.fav ? 1 : 0);
-  });
+  var foods = state.diet.foods;
   if (!foods.length) {
     var hint = document.createElement('div');
     hint.className = 'hint';
@@ -7015,6 +7087,18 @@ function renderDietFoods(ym, d) {
   foods.forEach(function (f) {
     var item = document.createElement('div');
     item.className = 'food-item';
+    item.dataset.fid = f.id;
+    var handle = document.createElement('button');
+    handle.type = 'button';
+    handle.className = 'food-handle';
+    handle.textContent = '≡';
+    handle.setAttribute('aria-label', f.name + ' の並べ替え(押したまま上下に動かす)');
+    handle.addEventListener('pointerdown', function (ev) {
+      if (ev.button > 0 || wrap.querySelector('.dragging')) return;
+      ev.preventDefault();
+      startFoodDrag(item, ev, function () { saveFoodOrderFrom(wrap); renderDietFoods(ym, d); });
+    });
+    item.appendChild(handle);
     var n = meals[f.id] || 0;
 
     var btn = document.createElement('button');
@@ -7363,6 +7447,8 @@ function renderDietSettings() {
     favBtn.setAttribute('aria-label', f.name + ' のよく食べる印を切り替える');
     favBtn.addEventListener('click', function () {
       state.diet.foods[idx].fav = !state.diet.foods[idx].fav;
+      /* ★を付けたら一番上へ(2026-12-24 から並びは手で変えられるので、★を外しても動かさない) */
+      if (state.diet.foods[idx].fav) state.diet.foods.unshift(state.diet.foods.splice(idx, 1)[0]);
       saveState(); renderDietSettings(); renderDiet();
     });
     row.appendChild(favBtn);
@@ -7852,6 +7938,7 @@ $('backup-restore').addEventListener('click', function () {
   if (migrateHideLegPress202612(true) === false) restoreSaved = false;
   if (migrateChestTweak202612(true) === false) restoreSaved = false;
   if (migrateAddFoods202612(true) === false) restoreSaved = false;
+  if (migrateFoodOrder202612(true) === false) restoreSaved = false;
   $('backup-in').value = '';
   $('user-name').value = state.settings.userName;
   renderTypeList();
@@ -7888,6 +7975,7 @@ $('reset-all').addEventListener('click', function () {
   if (migrateHideLegPress202612(true) === false) resetSaved = false;
   if (migrateChestTweak202612(true) === false) resetSaved = false;
   if (migrateAddFoods202612(true) === false) resetSaved = false;
+  if (migrateFoodOrder202612(true) === false) resetSaved = false;
   selected = null;
   exercisePrevTotal = {};
   $('user-name').value = '';
