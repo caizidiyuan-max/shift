@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-01 -->
+<!-- shift-calendar build 2026-12-24-02 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -615,6 +615,15 @@
   .ex-row.ex-row-today .ex-muscle-badge { background: #4a2f10; color: #fff; }
   /* 2026-09-14 step24手直し: 枠の呼び名(朝・晩・15章の予定外)も暗い背景で読めるよう白に上書き(見た目のみ) */
   .ex-row.ex-row-today .rec-label { color: #fff; }
+  /* 2026-12-24: 目標数・筋トレ回数の表示は消す(復活させるかもしれないので要素と更新処理は残し、見えなくするだけ) */
+  #ex-feel-box, .ex-muscle-line { display: none; }
+  .sch-row { display:flex; align-items:baseline; gap:8px; padding:8px 10px; margin:6px 0; border-radius:10px; border-left:6px solid #bbb; background:#f4f4f4; color:#666; font-size:14px; }
+  .sch-row .sch-tag { flex:0 0 auto; font-weight:bold; font-size:13px; min-width:2.6em; }
+  .sch-row.today { border-left-color:#d9372b; background:#fff0ee; color:#222; font-size:17px; font-weight:bold; box-shadow:0 1px 4px rgba(217,55,43,.25); }
+  .sch-row.today .sch-tag { color:#fff; background:#d9372b; border-radius:6px; padding:1px 6px; min-width:0; }
+  .sch-row.tomorrow { border-left-color:#2f6fd0; background:#eef4ff; color:#223; }
+  .sch-row.tomorrow .sch-tag { color:#2f6fd0; }
+  .sch-row.yesterday { opacity:.75; }
   .ex-count-box {
     background: #eef3ff;
     border: 1px solid #b9c6ee;
@@ -1299,7 +1308,7 @@
 
   <!-- ===== 昨日・今日の予定(2026-08-12 追加、2026-08-13 昨日・今日に変更。運動予定一覧の上に出して、
        予定を見るためにカレンダーまで戻らなくて済むように。2026-09-14: この上にあった旧「明日の準備」欄は計画.md 17章で廃止) ===== -->
-  <div class="step" style="margin-top:14px;">📅 昨日・今日の予定</div>
+  <div class="step" style="margin-top:14px;">📅 昨日・今日・明日の予定</div>
   <div id="schedule-today-tomorrow"></div>
 
   <div id="ex-list"></div>
@@ -1484,7 +1493,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-01';
+var APP_BUILD = '2026-12-24-02';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -5837,8 +5846,14 @@ function renderScheduleTodayTomorrow() {
   [{ label: '昨日', day: getYesterdayDay() }, { label: '今日', day: getTodayDay() }, { label: '明日', day: getPackingDay() }].forEach(function (item) {
     var w = WEEK_JA[new Date(item.day.y, item.day.m - 1, item.day.d).getDay()];
     var line = document.createElement('div');
-    line.className = 'pk-date';
-    line.textContent = item.label + ' ' + item.day.m + '/' + item.day.d + '(' + w + ') ' + scheduleSummaryFor(item.day);
+    line.className = 'sch-row ' + (item.label === '今日' ? 'today' : item.label === '明日' ? 'tomorrow' : 'yesterday');
+    var tag = document.createElement('span');
+    tag.className = 'sch-tag';
+    tag.textContent = item.label;
+    var body = document.createElement('span');
+    body.textContent = item.day.m + '/' + item.day.d + '(' + w + ') ' + scheduleSummaryFor(item.day);
+    line.appendChild(tag);
+    line.appendChild(body);
     box.appendChild(line);
   });
 }
