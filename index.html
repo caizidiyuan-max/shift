@@ -1495,11 +1495,11 @@ var DEFAULT_MUSCLE_EXERCISES = [
   { id: 'soto_momo',    name: '外もも',                 part: '脚(アウター)' },
   { id: 'uchi_momo',    name: 'うちもも',               part: '脚(インナー)' },
   { id: 'db_fly_upper', name: 'ダンベルフライ(上胸)',   part: '胸(上部)' },
-  { id: 'bench_press',  name: 'ベンチプレス',           part: '胸' },
   { id: 'squat',        name: 'スクワット',             part: '脚' },
   { id: 'leg_press',    name: 'レッグプレス',           part: '脚', hidden: true },   /* 2026-12-23: 一覧から外す(記録は残すため削除でなく非表示) */
   /* 2026-11-26 追加(3種目)。保存済みの端末には migrateAddMuscleEx202611() が足す */
-  { id: 'incline_db_bench', name: 'インクラインベンチダンベル', part: '胸(上部)' },
+  { id: 'incline_db_bench', name: '30°インクライン',           part: '胸(上部)' },   /* 2026-12-23: 旧名「インクラインベンチダンベル」。ダンベルフライと見分けやすくした */
+  { id: 'bench_press',      name: 'ベンチプレス',               part: '胸' },          /* 2026-12-23: 胸の中で一番下へ */
   { id: 'lat_pulldown',     name: 'ラットプルダウン',           part: '背中' },
   { id: 'db_back',          name: 'ダンベル背中',               part: '背中' }
 ];
@@ -1782,6 +1782,8 @@ function sanitizeMigrations(src) {
   if (src.muscleEx202611 === true) out.muscleEx202611 = true;
   /* 2026-12-23: レッグプレスを非表示にし済みの印 */
   if (src.hideLegPress202612 === true) out.hideLegPress202612 = true;
+  /* 2026-12-23: インクラインの名前変更とベンチプレスの並び替え済みの印 */
+  if (src.chestTweak202612 === true) out.chestTweak202612 = true;
   return out;
 }
 
@@ -2184,12 +2186,49 @@ function migrateHideLegPress202612(quiet) {
   return false;
 }
 
+/* 2026-12-23: 「インクラインベンチダンベル」を「30°インクライン」に変え(本人が名前を直していない場合だけ)、
+   ベンチプレスを胸の種目の一番下へ動かす。1回だけ実行 */
+function migrateChestTweak202612(quiet) {
+  if (stateLoadFailed) return true;
+  if (!state.migrations || typeof state.migrations !== 'object'
+      || Array.isArray(state.migrations)) state.migrations = {};
+  if (state.migrations.chestTweak202612 === true) return true;
+  var list = state.exercise && state.exercise.muscleExercises;
+  var oldList = null, renamed = null;
+  if (Array.isArray(list)) {
+    oldList = list.slice();
+    list.forEach(function (e) {
+      if (e && e.id === 'incline_db_bench' && e.name === 'インクラインベンチダンベル') {
+        e.name = '30°インクライン'; renamed = e;
+      }
+    });
+    var bi = -1;
+    list.forEach(function (e, i) { if (e && e.id === 'bench_press') bi = i; });
+    if (bi >= 0) {
+      var bench = list.splice(bi, 1)[0];
+      var at = -1;   /* 胸のほかの種目のうち、一番あとにあるものの次へ入れる */
+      list.forEach(function (e, i) { if (e && /^胸/.test(e.part || '')) at = i; });
+      list.splice(at >= 0 ? at + 1 : list.length, 0, bench);
+    }
+  }
+  state.migrations.chestTweak202612 = true;
+  if (saveStateChecked()) return true;
+  state.migrations.chestTweak202612 = false;
+  if (renamed) renamed.name = 'インクラインベンチダンベル';
+  if (oldList) { list.length = 0; oldList.forEach(function (e) { list.push(e); }); }
+  if (quiet !== true) {
+    showSaveWarning('この端末に保存できませんでした。空き容量やプライベートモードを確認してください(次に開いたとき入れ直します)');
+  }
+  return false;
+}
+
 migrateToToho(true);
 /* 23章: 東邦の入れ替えの「あと」に置く(上書きの順番を変えないため) */
 migrateMuscleToFriday();
 migrateFeelToU34();
 migrateAddMuscleEx202611();
 migrateHideLegPress202612();
+migrateChestTweak202612();
 
 /* ================= 便利関数 ================= */
 function $(id) { return document.getElementById(id); }
@@ -7544,6 +7583,7 @@ $('backup-restore').addEventListener('click', function () {
   if (migrateFeelToU34(true) === false) restoreSaved = false;
   if (migrateAddMuscleEx202611(true) === false) restoreSaved = false;
   if (migrateHideLegPress202612(true) === false) restoreSaved = false;
+  if (migrateChestTweak202612(true) === false) restoreSaved = false;
   $('backup-in').value = '';
   $('user-name').value = state.settings.userName;
   renderTypeList();
@@ -7578,6 +7618,7 @@ $('reset-all').addEventListener('click', function () {
   if (migrateFeelToU34(true) === false) resetSaved = false;
   if (migrateAddMuscleEx202611(true) === false) resetSaved = false;
   if (migrateHideLegPress202612(true) === false) resetSaved = false;
+  if (migrateChestTweak202612(true) === false) resetSaved = false;
   selected = null;
   exercisePrevTotal = {};
   $('user-name').value = '';
