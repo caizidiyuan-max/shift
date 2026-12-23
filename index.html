@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-04 -->
+<!-- shift-calendar build 2026-12-24-05 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -1505,7 +1505,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-04';
+var APP_BUILD = '2026-12-24-05';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -4530,10 +4530,61 @@ function isMuscleScheduleYM(ym) {
    保存時に muscle を空で書くのは stateForSave() を参照)。
    confirmedMonths への書き足しもやめた。23章で判定に使わなくなった死んだデータで、
    月を開くたびに増えるだけだったため。箱(キー)は残すのでスキーマは変わらない。 */
+/* ===== 2026-12-24: 筋トレ予定日を「3日続けて1部位ずつ(胸→背中→脚)+ 完全休み1日」のくり返しにする =====
+   今日以降の予定はこのサイクルで決める。今日より前は、これまでどおり(金曜・土日早番)のまま変えない。
+   サイクルの位置は種目ログ・記録から毎回計算し直す(新しい保存データは増やさない):
+     最後にやった日 L と、L で終わる連続日数 s(最大3)から数える。
+       ・今日やった → 明日から続き / s=3 なら明日は休み
+       ・昨日までで s=3 → 今日は休み / それより空いていれば今日からまた1日目
+   予定日は「やった日・やる日」。休みの日は予定日に入らない */
+var MUSCLE_CYCLE_STREAK = 3;
+var muscleCycleCache = { key: '', set: null };
+function todayDateStr() {
+  var t = new Date();
+  return dateStrOf(t.getFullYear(), t.getMonth() + 1, t.getDate());
+}
+function getMuscleCycleSet() {
+  var today = todayDateStr();
+  /* 記録が変わるたびに計算し直したいが、描画中に何十回も呼ばれるので「今日+ログ件数+記録数」を鍵に使い回す */
+  var key = today + '|' + Object.keys(state.exercise.log).length + '|' + JSON.stringify(state.exercise.log).length + '|' + JSON.stringify(state.exercise.records).length;
+  if (muscleCycleCache.key === key) return muscleCycleCache.set;
+  var L = null, s = 0, ds = today;
+  for (var i = 0; i < 60; i++) {
+    if (didMuscleOn(ds)) { L = ds; break; }
+    ds = addDaysToDateStr(ds, -1);
+  }
+  if (L !== null) {
+    s = 1;
+    var q = addDaysToDateStr(L, -1);
+    while (s < MUSCLE_CYCLE_STREAK && didMuscleOn(q)) { s++; q = addDaysToDateStr(q, -1); }
+  }
+  var set = {};
+  var cursor, streak;
+  if (L === today) { set[today] = true; cursor = addDaysToDateStr(today, 1); streak = s; }
+  else {
+    cursor = today;
+    streak = (L !== null && addDaysToDateStr(L, 1) === today) ? s : 0;
+  }
+  for (var n = 0; n < 150; n++) {
+    if (streak >= MUSCLE_CYCLE_STREAK) { streak = 0; }          /* 休みの日 */
+    else { set[cursor] = true; streak++; }
+    cursor = addDaysToDateStr(cursor, 1);
+  }
+  muscleCycleCache = { key: key, set: set };
+  return set;
+}
+
 function ensureMuscleScheduleUpTo(targetYM) {
   /* 2026-10-04(問題4): 使い始める前の月には予定を作らない */
   if (!isMuscleScheduleYM(targetYM)) return [];
-  var want = fridaysOfMonth(targetYM);
+  var today = todayDateStr();
+  var cyc = getMuscleCycleSet();
+  var want = fridaysOfMonth(targetYM).filter(function (d) { return targetYM + '-' + pad2(+d) < today; });
+  var dimN = daysInMonth(+targetYM.slice(0, 4), +targetYM.slice(5, 7));
+  for (var dd = 1; dd <= dimN; dd++) {
+    var cds = targetYM + '-' + pad2(dd);
+    if (cds >= today && cyc[cds] && want.indexOf(String(dd)) < 0) want.push(String(dd));
+  }
   var have = state.exercise.muscle[targetYM];
   var same = Array.isArray(have) && have.length === want.length
     && want.every(function (d) { return have.indexOf(d) >= 0; });
@@ -4560,6 +4611,13 @@ function toggleClosureDay(ym, d) {
    金曜は無条件で2セッション(exercise.muscle に同じ日が入っていても増えない)。
    フィールサイクルの金曜休館(10-4-1)とは完全に別ロジック */
 function getMuscleSessionsOf(dateStr) {
+  /* 今日以降はサイクル(3日+休み1日)で決める。過去は下の従来ルールのまま */
+  if (dateStr >= todayDateStr()) {
+    var cs = getMuscleCycleSet();
+    var lg = loggedMuscleSessionsOf(dateStr);
+    if (cs[dateStr]) return lg.length ? lg : ['normal'];
+    return lg;
+  }
   if (dowOfDateStr(dateStr) === 5) return ['am', 'pm'];
 
   /* 10-11: 土日早番も金曜と同じ2セッション(朝・夜)。exercise.muscle を見るより前に判定する */
@@ -5925,7 +5983,10 @@ function recommendMusclePart(targetDs) {
     if (planned) {
       var done = false;
       info.forEach(function (r) { if (r.ds === ds) done = true; });
-      if (!done || ds === targetDs) {
+      if (done && ds === targetDs) {
+        for (var k = 0; k < 3; k++) if (info[k].ds === ds) return MEX_GROUPS[k].label;
+      }
+      if (!done) {
         var best = 0;
         for (var i = 1; i < 3; i++) if (last[i] < last[best]) best = i;
         if (ds === targetDs) return MEX_GROUPS[best].label;
