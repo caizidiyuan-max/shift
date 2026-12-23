@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-23-01 -->
+<!-- shift-calendar build 2026-12-24-03 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -615,6 +615,22 @@
   .ex-row.ex-row-today .ex-muscle-badge { background: #4a2f10; color: #fff; }
   /* 2026-09-14 step24手直し: 枠の呼び名(朝・晩・15章の予定外)も暗い背景で読めるよう白に上書き(見た目のみ) */
   .ex-row.ex-row-today .rec-label { color: #fff; }
+  /* 2026-12-24: 目標数・筋トレ回数の表示は消す(復活させるかもしれないので要素と更新処理は残し、見えなくするだけ) */
+  #ex-feel-box, .ex-muscle-line { display: none; }
+  .mpp-row { display:flex; align-items:baseline; gap:8px; padding:8px 10px; margin:6px 0; border-radius:10px; border-left:6px solid hsl(var(--h),60%,50%); background:hsl(var(--h),70%,96%); font-size:15px; }
+  .mpp-row .mpp-name { font-weight:bold; min-width:2.4em; }
+  .mpp-row .mpp-el { font-weight:bold; }
+  .mpp-row .mpp-d { color:#777; font-size:12px; }
+  .mpp-row.next { background:hsl(var(--h),75%,88%); box-shadow:0 1px 5px rgba(0,0,0,.25); font-size:17px; }
+  .mpp-row .mpp-badge { margin-left:auto; background:#d9372b; color:#fff; border-radius:6px; padding:1px 7px; font-size:12px; font-weight:bold; }
+  .mpp-row.warn .mpp-el { color:#c0392b; }
+  .sch-row { display:flex; align-items:baseline; gap:8px; padding:8px 10px; margin:6px 0; border-radius:10px; border-left:6px solid #bbb; background:#f4f4f4; color:#666; font-size:14px; }
+  .sch-row .sch-tag { flex:0 0 auto; font-weight:bold; font-size:13px; min-width:2.6em; }
+  .sch-row.today { border-left-color:#d9372b; background:#fff0ee; color:#222; font-size:17px; font-weight:bold; box-shadow:0 1px 4px rgba(217,55,43,.25); }
+  .sch-row.today .sch-tag { color:#fff; background:#d9372b; border-radius:6px; padding:1px 6px; min-width:0; }
+  .sch-row.tomorrow { border-left-color:#2f6fd0; background:#eef4ff; color:#223; }
+  .sch-row.tomorrow .sch-tag { color:#2f6fd0; }
+  .sch-row.yesterday { opacity:.75; }
   .ex-count-box {
     background: #eef3ff;
     border: 1px solid #b9c6ee;
@@ -1299,7 +1315,9 @@
 
   <!-- ===== 昨日・今日の予定(2026-08-12 追加、2026-08-13 昨日・今日に変更。運動予定一覧の上に出して、
        予定を見るためにカレンダーまで戻らなくて済むように。2026-09-14: この上にあった旧「明日の準備」欄は計画.md 17章で廃止) ===== -->
-  <div class="step" style="margin-top:14px;">📅 昨日・今日の予定</div>
+  <div class="step" style="margin-top:14px;">💪 部位ごとの前回(いちばん空いている部位が次)</div>
+  <div id="muscle-part-panel"></div>
+  <div class="step" style="margin-top:14px;">📅 昨日・今日・明日の予定</div>
   <div id="schedule-today-tomorrow"></div>
 
   <div id="ex-list"></div>
@@ -1484,7 +1502,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-23-01';
+var APP_BUILD = '2026-12-24-03';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -1710,7 +1728,9 @@ function defaultState() {
       /* muscleExercises = 筋トレ種目マスタ(2026-08-13 追加)。log = 実施記録(重量・回数)。
          既存の closureDays/muscle/muscleAnchor/records はいっさい変更しない(計画.md 10-8-1) */
       muscleExercises: DEFAULT_MUSCLE_EXERCISES.map(cloneMuscleExercise),
-      log: {} },
+      log: {},
+      /* mailSync = メール反映の控え(2026-12-23 追加)。日付→{df,dx,af,ax}。詳細は applyFeelcycleMailSync */
+      mailSync: {} },
     /* diet = ダイエット・食事管理(2026-07-28 追加)。既存キーには触らない */
     diet: defaultDiet(),
     /* monthlyDone = 「毎月やる用事を、その月は何日に終えたか」(2026-10-03 追加。計画.md 20-2)。
@@ -2935,7 +2955,7 @@ function setNote(ym, d, text) {
 /* 運動予定(exercise)を洗浄。壊れた形は初期値(空)に戻す(問題2と同じ二段構えの入口洗浄) */
 function sanitizeExercise(src) {
   var out = { closureDays: {}, muscle: {}, muscleAnchor: null, confirmedMonths: [], records: {},
-    muscleExercises: DEFAULT_MUSCLE_EXERCISES.map(cloneMuscleExercise), log: {} };
+    muscleExercises: DEFAULT_MUSCLE_EXERCISES.map(cloneMuscleExercise), log: {}, mailSync: {} };
   if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
   function sanitizeDayMap(v) {
     var o = {};
@@ -3040,6 +3060,15 @@ function sanitizeExercise(src) {
   }
   out.muscleExercises = sanitizeMuscleExercises(src.muscleExercises);
   out.log = sanitizeExerciseLog(src.log, out.muscleExercises);
+  /* メール反映の控え(2026-12-23)。日付 "YYYY-MM-DD" → {df,dx,af,ax} はどれも 0〜20 の整数だけ認める */
+  if (src.mailSync && typeof src.mailSync === 'object' && !Array.isArray(src.mailSync)) {
+    Object.keys(src.mailSync).forEach(function (ds) {
+      var r = src.mailSync[ds];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(ds) || !r || typeof r !== 'object') return;
+      function n20(v) { v = (typeof v === 'number' && isFinite(v)) ? Math.floor(v) : 0; return v < 0 ? 0 : (v > 20 ? 20 : v); }
+      out.mailSync[ds] = { df: n20(r.df), dx: n20(r.dx), af: n20(r.af), ax: n20(r.ax) };
+    });
+  }
   return out;
 }
 
@@ -5812,6 +5841,65 @@ function scheduleSummaryFor(day) {
   return parts.join(' ');
 }
 
+/* 胸・背中・脚それぞれの最後に実施した日時と、いまからの経過(何日何時間前)を出す(2026-12-24)。
+   記録した種目の部位(MEX_GROUPS)から求めるので、新しい入力は要らない。
+   いちばん日が経っている部位に「次はこれ」を付け、7日(168時間)以上は赤字にする。
+   時刻(at)の無い古い記録は、その日の終わりを基準にした約日数で出す */
+function getMusclePartLastInfo() {
+  var res = [];
+  for (var g = 0; g < 3; g++) res.push({ g: g, ds: null, at: 0 });
+  Object.keys(state.exercise.log).forEach(function (ds) {
+    var mo = state.exercise.log[ds];
+    Object.keys(mo).forEach(function (sess) {
+      (mo[sess] || []).forEach(function (e) {
+        var def = findMuscleExerciseDef(e.exerciseId);
+        if (!def) return;
+        var g = mexGroupIndexOf(def);
+        if (g > 2) return;
+        var r = res[g];
+        var at = e.at || 0;
+        if (r.ds === null || ds > r.ds || (ds === r.ds && at > r.at)) { r.ds = ds; r.at = at; }
+      });
+    });
+  });
+  return res;
+}
+function renderMusclePartPanel() {
+  var box = $('muscle-part-panel');
+  if (!box) return;
+  box.textContent = '';
+  var info = getMusclePartLastInfo();
+  var now = Date.now();
+  info.forEach(function (r) {
+    if (r.ds === null) { r.ms = Infinity; return; }
+    var p = parseDateStr(r.ds);
+    var base = r.at || new Date(p.y, p.m - 1, p.d, 23, 59).getTime();
+    r.ms = Math.max(0, now - base);
+    r.exact = !!r.at;
+  });
+  var next = 0;
+  info.forEach(function (r, i) { if (r.ms > info[next].ms) next = i; });
+  info.forEach(function (r, i) {
+    var gdef = MEX_GROUPS[r.g];
+    var row = document.createElement('div');
+    row.className = 'mpp-row' + (i === next ? ' next' : '') + (r.ms >= 7 * 86400000 ? ' warn' : '');
+    row.style.setProperty('--h', gdef.hue);
+    var nm = document.createElement('span'); nm.className = 'mpp-name'; nm.textContent = gdef.label;
+    var el = document.createElement('span'); el.className = 'mpp-el';
+    var d = document.createElement('span'); d.className = 'mpp-d';
+    if (r.ds === null) { el.textContent = '記録なし'; }
+    else {
+      var mins = Math.floor(r.ms / 60000), days = Math.floor(mins / 1440), hrs = Math.floor((mins % 1440) / 60);
+      el.textContent = (r.exact ? '' : '約') + (days > 0 ? days + '日' + (r.exact ? hrs + '時間' : '') : (hrs > 0 ? hrs + '時間' : mins + '分')) + '前';
+      var pp = parseDateStr(r.ds);
+      d.textContent = '(' + pp.m + '/' + pp.d + ')';
+    }
+    row.appendChild(nm); row.appendChild(el); row.appendChild(d);
+    if (i === next) { var b = document.createElement('span'); b.className = 'mpp-badge'; b.textContent = '次はこれ'; row.appendChild(b); }
+    box.appendChild(row);
+  });
+}
+
 /* 運動予定一覧の上に昨日・今日・明日の予定を3行で出す(2026-08-12 追加、2026-08-13 昨日・今日に変更。
    予定を見るのにカレンダーまでスクロールし直さなくて済むように、というユーザー要望。
    下方向にスクロールしても月末の日付一覧まで進んでしまい、今日の欄に
@@ -5820,14 +5908,21 @@ function scheduleSummaryFor(day) {
    getPackingDay()(翌日)をそのまま流用する。関数名は変更しない。
    2026-09-14: 旧「明日の準備」欄の廃止(計画.md 17章)に伴い、renderExercise() の末尾から直接呼ぶようにした) */
 function renderScheduleTodayTomorrow() {
+  try { renderMusclePartPanel(); } catch (e) { /* 表示だけなので失敗しても続ける */ }
   var box = $('schedule-today-tomorrow');
   if (!box) return;
   box.textContent = '';
   [{ label: '昨日', day: getYesterdayDay() }, { label: '今日', day: getTodayDay() }, { label: '明日', day: getPackingDay() }].forEach(function (item) {
     var w = WEEK_JA[new Date(item.day.y, item.day.m - 1, item.day.d).getDay()];
     var line = document.createElement('div');
-    line.className = 'pk-date';
-    line.textContent = item.label + ' ' + item.day.m + '/' + item.day.d + '(' + w + ') ' + scheduleSummaryFor(item.day);
+    line.className = 'sch-row ' + (item.label === '今日' ? 'today' : item.label === '明日' ? 'tomorrow' : 'yesterday');
+    var tag = document.createElement('span');
+    tag.className = 'sch-tag';
+    tag.textContent = item.label;
+    var body = document.createElement('span');
+    body.textContent = item.day.m + '/' + item.day.d + '(' + w + ') ' + scheduleSummaryFor(item.day);
+    line.appendChild(tag);
+    line.appendChild(body);
     box.appendChild(line);
   });
 }
@@ -7642,6 +7737,88 @@ document.addEventListener('visibilitychange', function () {
   try { updateMuscleGapNote(); } catch (e) { /* 失敗しても何もしない */ }
 });
 
+/* ================= FEELCYCLEのメールからの反映(2026-12-23 追加) =================
+   別の仕組み(定期実行)が、FEELCYCLEの予約メールを読んで feelcycle-sync.json を更新する。
+   中身は「日付・開始と終了の時刻・予約中かキャンセルか」だけ(名前・店舗・バイク番号は入れない)。
+   アプリはそれを読んで、次の決まりで記録に反映する。
+     ・予約中で、終わりの時刻を過ぎたレッスン = 受けた(済)。その日の予定の枠が空いていれば ✓ に、
+       枠が無い日や2本目以降は「予定外(🚴+)」に足す
+     ・キャンセルのメールが来たレッスンは数えない。自動で付けた分だけ取り消す
+     ・無断キャンセルは本人が手動で「休む」にする。手動で入れた記録は上書きしない
+   「何を自動で付けたか」は state.exercise.mailSync に控える(df/dx=前回見たメール上の数、af/ax=自分が付けた分)。
+   メールの内容が変わったときだけ動くので、あとから本人が直した記録を勝手に戻さない */
+var MAIL_SYNC_URL = 'feelcycle-sync.json';
+var mailSyncLast = 0;
+function applyFeelcycleMailSync(data) {
+  if (!data || !Array.isArray(data.bookings)) return 0;
+  var now = new Date();
+  var byDate = {};
+  data.bookings.forEach(function (b) {
+    if (!b || typeof b !== 'object') return;
+    var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b.date || '');
+    var em = /^(\d{1,2}):(\d{2})$/.exec(b.end || '');
+    if (!dm || !em) return;
+    if (b.status !== 'booked' && b.status !== 'cancelled') return;
+    if (!byDate[b.date]) byDate[b.date] = 0;     /* キャンセルだけの日も、取り消しのために表に載せる */
+    if (b.status !== 'booked') return;
+    var endAt = new Date(+dm[1], +dm[2] - 1, +dm[3], +em[1], +em[2]);
+    if (endAt <= now) byDate[b.date]++;
+  });
+  if (!state.exercise.mailSync) state.exercise.mailSync = {};
+  var plans = {};
+  var changed = 0;
+  Object.keys(byDate).forEach(function (ds) {
+    var p = parseDateStr(ds);
+    var ym = ymKey(p.y, p.m);
+    if (!isU34Date(ds)) return;                   /* U34より前の月は対象外(1日2回までの古い数え方のため) */
+    var n = byDate[ds];
+    var shEntry = normShift((state.shifts[ym] || {})[String(p.d)]);
+    var closure = state.exercise.closureDays[ym] || [];
+    if (!plans[ym]) plans[ym] = computeFeelcycleBoostPlan(ym);
+    var res = getFeelcycleCountBoosted(ds, shEntry, closure.indexOf(String(p.d)) >= 0, plans[ym]);
+    var desiredFeel = (n >= 1 && res.count >= 1) ? 1 : 0;
+    var desiredExtra = n - desiredFeel;
+    var rec = state.exercise.mailSync[ds] || { df: 0, dx: 0, af: 0, ax: 0 };
+    var cur;
+    if (desiredFeel !== rec.df) {
+      cur = getFeelState(ym, p.d, 0);
+      if (desiredFeel === 1) {
+        if (cur === null) { setFeelState(ym, p.d, 0, 'done'); rec.af = 1; }   /* 手動の ✓/休む があれば触らない */
+      } else {
+        if (rec.af === 1 && cur === 'done') setFeelState(ym, p.d, 0, 'done');   /* 同じ値をもう一度 = 取り消し */
+        rec.af = 0;
+      }
+      rec.df = desiredFeel; changed++;
+    }
+    if (desiredExtra !== rec.dx) {
+      var curExtra = getExtraCount(ym, p.d);
+      var manual = Math.max(0, curExtra - rec.ax);           /* 自分で足した分以外 = 本人が入れた分 */
+      var ours = Math.max(0, desiredExtra - manual);
+      setExtraCount(ym, p.d, manual + ours);
+      rec.ax = ours; rec.dx = desiredExtra; changed++;
+    }
+    state.exercise.mailSync[ds] = rec;
+  });
+  if (changed) saveState();
+  return changed;
+}
+function syncFeelcycleFromMail() {
+  var nowMs = Date.now();
+  if (nowMs - mailSyncLast < 30000) return;     /* 戻るたびに何度も読まない */
+  mailSyncLast = nowMs;
+  if (typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return;
+  fetch(MAIL_SYNC_URL + '?t=' + nowMs, { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (data) {
+      var n = applyFeelcycleMailSync(data);
+      if (n > 0) {
+        try { updateExerciseCounts(); render(); } catch (e) { /* 描画に失敗しても記録は保存済み */ }
+        toast('FEELCYCLEのメールから ' + n + ' 件を反映しました');
+      }
+    })
+    .catch(function () { /* 読めなくても何もしない(オフライン・ファイル未作成) */ });
+}
+
 /* ================= 起動 ================= */
 (function init() {
   /* 2026-10-03(前回の問題7): 設定画面の一番下に版番号を文字で出す。
@@ -7663,6 +7840,10 @@ document.addEventListener('visibilitychange', function () {
     $('user-name').focus();
     toast('最初にシフト表上のお名前を登録してください(この端末の中だけに保存されます)');
   }
+  syncFeelcycleFromMail();
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') syncFeelcycleFromMail();
+  });
 })();
 </script>
 </body>
