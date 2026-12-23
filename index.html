@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-05 -->
+<!-- shift-calendar build 2026-12-24-06 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -1505,7 +1505,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-05';
+var APP_BUILD = '2026-12-24-06';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -4615,7 +4615,7 @@ function getMuscleSessionsOf(dateStr) {
   if (dateStr >= todayDateStr()) {
     var cs = getMuscleCycleSet();
     var lg = loggedMuscleSessionsOf(dateStr);
-    if (cs[dateStr]) return lg.length ? lg : ['normal'];
+    if (cs[dateStr]) return lg.length ? lg : ['am'];   /* 基本は毎日朝。夜は友達と行く日だけ(記録画面で追加) */
     return lg;
   }
   if (dowOfDateStr(dateStr) === 5) return ['am', 'pm'];
@@ -4876,7 +4876,7 @@ function buildExerciseRow(row, ym) {
   if (muscleSessions.length) {
     var badge = document.createElement('div');
     badge.className = 'ex-muscle-badge';
-    badge.textContent = muscleSessions.length === 2 ? '💪 筋トレ(朝・夜)' : '💪 筋トレ';
+    badge.textContent = muscleSessions.length === 2 ? '💪 筋トレ(朝・夜)' : (muscleSessions[0] === 'am' ? '💪 筋トレ(朝)' : '💪 筋トレ');
     el.appendChild(badge);
   }
   /* 2026-10-04(検証2 問題3): 予定日ではないが、過去に入れた重量・回数がある日。
@@ -4890,6 +4890,10 @@ function buildExerciseRow(row, ym) {
       && (getMuscleExtraCount(ym, row.d) > 0 || getMuscleState(ym, row.d) === 'done')) {
     logBtnSessions = logBtnSessions.concat(['normal']);
   }
+  /* 2026-12-24: 予定日は基本「朝」だけ。友達と夜に行く日用に「夜を記録」を追加で出す */
+  if (muscleSessions.length === 1 && muscleSessions[0] === 'am' && logBtnSessions.indexOf('pm') < 0) {
+    logBtnSessions = logBtnSessions.concat(['pm']);
+  }
   if (logBtnSessions.length) {
     var logBtnRow = document.createElement('div');
     logBtnRow.className = 'ex-log-btn-row';
@@ -4897,7 +4901,7 @@ function buildExerciseRow(row, ym) {
       var hasLog = getExerciseLog(ds, session).length > 0;
       var btn = document.createElement('button');
       btn.className = 'btn sub small ex-log-btn';
-      var label = session === 'am' ? '朝を記録' : session === 'pm' ? '夜を記録' : '記録する';
+      var label = session === 'am' ? '朝を記録' : session === 'pm' ? '夜(友達と)を記録' : '記録する';
       btn.textContent = label + (hasLog ? ' 記録済み✓' : '');
       btn.addEventListener('click', function () { openMuscleLogModal(ds, session); });
       logBtnRow.appendChild(btn);
