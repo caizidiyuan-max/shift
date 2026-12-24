@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-19 -->
+<!-- shift-calendar build 2026-12-24-20 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -422,6 +422,10 @@
   .range-btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); font-size: 14px; }
   .range-btn.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); font-weight: 600; }
   #diet-graph { display: block; width: 100%; }
+  /* 今寝たら何時間眠れるか */
+  .sleep-card { margin-bottom: 8px; }
+  .sleep-wake { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; font-size: 14px; }
+  .sleep-wake input { width: 136px; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface-2); color: var(--ink); font-size: 16px; -webkit-appearance: none; appearance: none; }
   .weight-show { display: flex; align-items: baseline; justify-content: space-between; font-size: 14px; }
   .weight-show b { font-size: 24px; line-height: 1.3; }
   #diet-weight-date { width: 100%; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface-2); color: var(--ink); font-size: 16px; -webkit-appearance: none; appearance: none; }
@@ -780,6 +784,14 @@
   <div class="diet-pane" id="dpane-today">
     <div class="diet-date" id="diet-date">--</div>
 
+    <div class="card sleep-card">
+      <div class="weight-show"><span id="sleep-label">今すぐ寝たら</span><b id="sleep-len"></b></div>
+      <div class="sleep-wake">
+        <label for="sleep-wake">起きる時刻</label>
+        <input type="time" id="sleep-wake">
+        <span class="hint" style="margin:0;">寝つくまでの15分は引いています</span>
+      </div>
+    </div>
     <div class="diet-stats" id="diet-body-card">
       <div class="diet-stat"><div class="k">BMI</div><div class="v" id="diet-bmi">--</div><div class="k" id="diet-bmi-cat"></div></div>
       <div class="diet-stat"><div class="k">目標まで</div><div class="v" id="diet-remain">--</div><div class="k" id="diet-goal"></div></div>
@@ -1016,7 +1028,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-19';
+var APP_BUILD = '2026-12-24-20';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -1024,11 +1036,11 @@ var STORE_KEY = 'shift-calendar-v1';
    id は内部管理用で編集不可。name・part は設定画面から編集できる */
 var DEFAULT_MUSCLE_EXERCISES = [
   { id: 'bulgarian',    name: 'ブルガリアンスクワット', part: '脚(お尻・もも)' },
-  { id: 'soto_momo',    name: '外もも',                 part: '脚(アウター)' },
   { id: 'uchi_momo',    name: 'うちもも',               part: '脚(インナー)' },
   { id: 'db_fly_upper', name: 'ダンベルフライ(上胸)',   part: '胸(上部)' },
   { id: 'squat',        name: 'スクワット',             part: '脚' },
   { id: 'leg_press',    name: 'レッグプレス',           part: '脚', hidden: true },   /* 2026-12-23: 一覧から外す(記録は残すため削除でなく非表示) */
+  { id: 'soto_momo',    name: '外もも',                 part: '脚(アウター)' },   /* 2026-12-24: 脚の一番下へ */
   /* 2026-11-26 追加(3種目)。保存済みの端末には migrateAddMuscleEx202611() が足す */
   { id: 'incline_db_bench', name: '30°インクライン',           part: '胸(上部)' },   /* 2026-12-23: 旧名「インクラインベンチダンベル」。ダンベルフライと見分けやすくした */
   { id: 'bench_press',      name: 'ベンチプレス',               part: '胸' },          /* 2026-12-23: 胸の中で一番下へ */
@@ -1225,7 +1237,7 @@ function defaultState() {
     stamps: {},
     stampDefs: DEFAULT_STAMPS.map(function (s) { return { label: s.label, icon: s.icon }; }),
     /* slashPast = 終わった日を斜線にするか(2026-12-24)。最初はオン */
-    settings: { userName: '', slashPast: true },
+    settings: { userName: '', slashPast: true, wakeTime: '06:25' },   /* wakeTime = 睡眠の計算に使う起きる時刻 */
     /* notes = 自分で書くメモ(2026-07-28 追加)。月→日→文字列。
        AI取り込みで入る shifts[日].memo(シフト表の補足)とは別物 */
     notes: {},
@@ -1301,6 +1313,7 @@ function loadState() {
       s.settings.userName = d.settings.userName;
     }
     if (d.settings && d.settings.slashPast === false) s.settings.slashPast = false;
+    if (d.settings && /^([01]\d|2[0-3]):[0-5]\d$/.test(d.settings.wakeTime)) s.settings.wakeTime = d.settings.wakeTime;
   } catch (e) {
     /* 壊れた保存データは初期状態で開く(上書きは操作があるまでしない) */
     stateLoadFailed = true;
@@ -1328,6 +1341,8 @@ function sanitizeMigrations(src) {
   if (src.hideLegPress202612 === true) out.hideLegPress202612 = true;
   /* 2026-12-23: インクラインの名前変更とベンチプレスの並び替え済みの印 */
   if (src.chestTweak202612 === true) out.chestTweak202612 = true;
+  /* 2026-12-24: 外ももを脚の一番下へ動かし済みの印 */
+  if (src.outerThigh202612 === true) out.outerThigh202612 = true;
   /* 2026-12-24: 食品2つ(かぼちゃ・大根)を足し済みの印 */
   if (src.foods202612 === true) out.foods202612 = true;
   /* 2026-12-24: 食品の並びを手動にする前に、それまでの見た目(★が先)へそろえ済みの印 */
@@ -1734,6 +1749,35 @@ function migrateHideLegPress202612(quiet) {
   return false;
 }
 
+/* 2026-12-24: 外ももを脚の種目の一番下(下の段)へ動かす。並びだけで、記録は変えない。1回だけ実行 */
+function migrateOuterThigh202612(quiet) {
+  if (stateLoadFailed) return true;
+  if (!state.migrations || typeof state.migrations !== 'object'
+      || Array.isArray(state.migrations)) state.migrations = {};
+  if (state.migrations.outerThigh202612 === true) return true;
+  var list = state.exercise && state.exercise.muscleExercises, oldList = null;
+  if (Array.isArray(list)) {
+    var from = -1, last = -1;
+    list.forEach(function (e, i) {
+      if (!e) return;
+      if (e.id === 'soto_momo') from = i;
+      if (/^[脚足]/.test(e.part || '')) last = i;
+    });
+    if (from >= 0 && last > from) {
+      oldList = list.slice();
+      list.splice(last, 0, list.splice(from, 1)[0]);
+    }
+  }
+  state.migrations.outerThigh202612 = true;
+  if (saveStateChecked()) return true;
+  state.migrations.outerThigh202612 = false;
+  if (oldList) state.exercise.muscleExercises = oldList;   /* 保存できなかったときは次に開いたとき入れ直す */
+  if (quiet !== true) {
+    showSaveWarning('この端末に保存できませんでした。空き容量やプライベートモードを確認してください(次に開いたとき入れ直します)');
+  }
+  return false;
+}
+
 /* 2026-12-23: 「インクラインベンチダンベル」を「30°インクライン」に変え(本人が名前を直していない場合だけ)、
    ベンチプレスを胸の種目の一番下へ動かす。1回だけ実行 */
 function migrateChestTweak202612(quiet) {
@@ -1820,6 +1864,7 @@ migrateMuscleToFriday();
 migrateFeelToU34();
 migrateAddMuscleEx202611();
 migrateHideLegPress202612();
+migrateOuterThigh202612();
 migrateChestTweak202612();
 migrateAddFoods202612();
 migrateFoodOrder202612();
@@ -6154,6 +6199,29 @@ function foodUnitLabel(f) {
   return /^[0-9]/.test(u) ? u : ('1' + u);
 }
 
+/* 今寝たら何時間何分眠れるか(2026-12-24)。次の起きる時刻までから、寝つくまでの15分を引く */
+var SLEEP_LAG_MIN = 15;
+function sleepMinutes(now, wake) {
+  var w = wake.split(':'), at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), +w[0], +w[1]);
+  if (at <= now) at.setDate(at.getDate() + 1);
+  /* 秒は切り捨てて、画面の時計と同じ「分」で数える */
+  return Math.ceil((at - now) / 60000) - SLEEP_LAG_MIN;
+}
+function renderSleep() {
+  var wake = state.settings.wakeTime, n = sleepMinutes(new Date(), wake), box = $('sleep-wake');
+  if (document.activeElement !== box) box.value = wake;
+  $('sleep-len').textContent = n > 0 ? (n >= 60 ? Math.floor(n / 60) + '時間' : '') + (n % 60) + '分' : 'もうすぐ起きる時刻';
+}
+$('sleep-wake').addEventListener('change', function () {
+  if (!/^\d{2}:\d{2}$/.test(this.value)) { this.value = state.settings.wakeTime; return; }
+  state.settings.wakeTime = this.value;
+  saveState();
+  renderSleep();
+});
+/* 開いているあいだは数字を進める。アプリに戻ってきたときもすぐ直す */
+setInterval(function () { if ($('sheet-diet').classList.contains('open')) renderSleep(); }, 5000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) renderSleep(); });
+
 $('past-toggle').addEventListener('click', function () {
   state.settings.slashPast = state.settings.slashPast === false;
   saveState();
@@ -6195,6 +6263,7 @@ function renderDiet() {
     : pk ? 'この日の記録はまだありません。前回は ' + daysAgoText(prev.dateKey) + '(' + +pk[1] + '/' + +pk[2] + ')'
     : 'まだ記録がありません。「ふりかえり」で入れられます';
 
+  renderSleep();
   renderBodyCard(day);
   renderDietMeters(ym, day.d);
   renderDietFoods(ym, day.d);
@@ -7844,6 +7913,7 @@ $('backup-restore').addEventListener('click', function () {
     s.settings.userName = d.settings.userName;
   }
   if (d.settings && d.settings.slashPast === false) s.settings.slashPast = false;
+  if (d.settings && /^([01]\d|2[0-3]):[0-5]\d$/.test(d.settings.wakeTime)) s.settings.wakeTime = d.settings.wakeTime;
   state = s;
   /* 復元は正常な操作。起動時の読み込み失敗の印が残っていると入れ替えがスキップされるので戻す */
   stateLoadFailed = false;
@@ -7866,6 +7936,7 @@ $('backup-restore').addEventListener('click', function () {
   if (migrateFeelToU34(true) === false) restoreSaved = false;
   if (migrateAddMuscleEx202611(true) === false) restoreSaved = false;
   if (migrateHideLegPress202612(true) === false) restoreSaved = false;
+  if (migrateOuterThigh202612(true) === false) restoreSaved = false;
   if (migrateChestTweak202612(true) === false) restoreSaved = false;
   if (migrateAddFoods202612(true) === false) restoreSaved = false;
   if (migrateFoodOrder202612(true) === false) restoreSaved = false;
@@ -7908,6 +7979,7 @@ $('reset-go').addEventListener('click', function () {
   if (migrateFeelToU34(true) === false) resetSaved = false;
   if (migrateAddMuscleEx202611(true) === false) resetSaved = false;
   if (migrateHideLegPress202612(true) === false) resetSaved = false;
+  if (migrateOuterThigh202612(true) === false) resetSaved = false;
   if (migrateChestTweak202612(true) === false) resetSaved = false;
   if (migrateAddFoods202612(true) === false) resetSaved = false;
   if (migrateFoodOrder202612(true) === false) resetSaved = false;
