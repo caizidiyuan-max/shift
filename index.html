@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-20 -->
+<!-- shift-calendar build 2026-12-24-21 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -424,6 +424,8 @@
   #diet-graph { display: block; width: 100%; }
   /* 今寝たら何時間眠れるか */
   .sleep-card { margin-bottom: 8px; }
+  #sleep-len { font-variant-numeric: tabular-nums; white-space: nowrap; }   /* 秒が動いても幅が揺れない */
+  #sleep-label { white-space: nowrap; }
   .sleep-wake { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; font-size: 14px; }
   .sleep-wake input { width: 136px; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface-2); color: var(--ink); font-size: 16px; -webkit-appearance: none; appearance: none; }
   .weight-show { display: flex; align-items: baseline; justify-content: space-between; font-size: 14px; }
@@ -456,7 +458,7 @@
   .road-table th { padding: 6px 4px; font-size: 12px; font-weight: 400; color: var(--ink-2); text-align: right; }
   .road-table td { padding: 8px 4px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
   .road-table th:first-child, .road-table td:first-child { text-align: left; }
-  @media (max-width: 360px) { .road-table { font-size: 12px; } }
+  @media (max-width: 360px) { .road-table { font-size: 12px; } .weight-show #sleep-len { font-size: 20px; } }
   .road-table .goal td { font-weight: 700; }
   #road-bulk summary { min-height: 44px; display: flex; align-items: center; font-size: 14px; cursor: pointer; }
   .habit-row { flex-wrap: nowrap; padding: 4px 0; border-bottom: 1px solid var(--line); }
@@ -1028,7 +1030,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-20';
+var APP_BUILD = '2026-12-24-21';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -6199,18 +6201,17 @@ function foodUnitLabel(f) {
   return /^[0-9]/.test(u) ? u : ('1' + u);
 }
 
-/* 今寝たら何時間何分眠れるか(2026-12-24)。次の起きる時刻までから、寝つくまでの15分を引く */
+/* 今寝たら何時間何分何秒眠れるか(2026-12-24)。次の起きる時刻までから、寝つくまでの15分を引く */
 var SLEEP_LAG_MIN = 15;
-function sleepMinutes(now, wake) {
+function sleepSeconds(now, wake) {
   var w = wake.split(':'), at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), +w[0], +w[1]);
   if (at <= now) at.setDate(at.getDate() + 1);
-  /* 秒は切り捨てて、画面の時計と同じ「分」で数える */
-  return Math.ceil((at - now) / 60000) - SLEEP_LAG_MIN;
+  return Math.ceil((at - now) / 1000) - SLEEP_LAG_MIN * 60;
 }
 function renderSleep() {
-  var wake = state.settings.wakeTime, n = sleepMinutes(new Date(), wake), box = $('sleep-wake');
+  var wake = state.settings.wakeTime, n = sleepSeconds(new Date(), wake), box = $('sleep-wake');
   if (document.activeElement !== box) box.value = wake;
-  $('sleep-len').textContent = n > 0 ? (n >= 60 ? Math.floor(n / 60) + '時間' : '') + (n % 60) + '分' : 'もうすぐ起きる時刻';
+  $('sleep-len').textContent = n > 0 ? (n >= 3600 ? Math.floor(n / 3600) + '時間' : '') + (n >= 60 ? Math.floor(n % 3600 / 60) + '分' : '') + (n % 60) + '秒' : 'もうすぐ起きる時刻';
 }
 $('sleep-wake').addEventListener('change', function () {
   if (!/^\d{2}:\d{2}$/.test(this.value)) { this.value = state.settings.wakeTime; return; }
@@ -6219,7 +6220,7 @@ $('sleep-wake').addEventListener('change', function () {
   renderSleep();
 });
 /* 開いているあいだは数字を進める。アプリに戻ってきたときもすぐ直す */
-setInterval(function () { if ($('sheet-diet').classList.contains('open')) renderSleep(); }, 5000);
+setInterval(function () { if ($('sheet-diet').classList.contains('open')) renderSleep(); }, 1000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden) renderSleep(); });
 
 $('past-toggle').addEventListener('click', function () {
