@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-16 -->
+<!-- shift-calendar build 2026-12-24-17 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -415,6 +415,20 @@
   .range-btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); font-size: 14px; }
   .range-btn.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); font-weight: 600; }
   #diet-graph { display: block; width: 100%; }
+  /* 減量ロードマップ(予測・週平均) */
+  #road-graph { display: block; width: 100%; }
+  .road-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; font-size: 13px; }
+  .road-key span { display: inline-flex; align-items: center; gap: 6px; }
+  .road-key i { width: 18px; border-top: 2px solid var(--ink-2); }
+  .road-key i.a { border-top-color: var(--primary); }
+  .road-key i.b { border-top: 2px dashed var(--early); }
+  .road-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+  .road-table th { padding: 6px 4px; font-size: 12px; font-weight: 400; color: var(--ink-2); text-align: right; }
+  .road-table td { padding: 8px 4px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  .road-table th:first-child, .road-table td:first-child { text-align: left; }
+  @media (max-width: 360px) { .road-table { font-size: 12px; } }
+  .road-table .goal td { font-weight: 700; }
+  #road-bulk summary { min-height: 44px; display: flex; align-items: center; font-size: 14px; cursor: pointer; }
   .habit-row { flex-wrap: nowrap; padding: 4px 0; border-bottom: 1px solid var(--line); }
   .habit-label { flex: 1 1 auto; min-width: 0; }
   .habit-auto-note { font-size: 12px; color: var(--ink-2); }
@@ -776,6 +790,27 @@
       <canvas id="diet-graph" height="200"></canvas>
       <div class="hint" id="diet-graph-note" style="margin:0;"></div>
     </div>
+    <div class="step">減量ロードマップ</div>
+    <div class="card">
+      <div class="road-key" id="road-key"></div>
+      <canvas id="road-graph" height="220" role="img" aria-label="体重の記録とこれからの予測。日付は下の表にもあります"></canvas>
+      <div class="hint" id="road-note" style="margin:0;"></div>
+      <table class="road-table" id="road-table"></table>
+      <div class="hint" id="road-basis" style="margin:8px 0 0;"></div>
+    </div>
+    <div class="card" id="road-settings"></div>
+    <div class="step">週ごとの平均体重</div>
+    <div class="card">
+      <table class="road-table" id="road-weeks" style="margin-top:0;"></table>
+      <div class="hint" id="road-weeks-note" style="margin:8px 0 0;"></div>
+      <details id="road-bulk">
+        <summary>前の体重をまとめて入れる</summary>
+        <div class="hint">1行に1日ずつ「2026/1/31 60.0」の形で貼り付けます。もう記録がある日は変えません。「目標 55」「いつも 1500」「スピード 1300」の行で、上の設定も入ります。</div>
+        <textarea id="road-bulk-in" placeholder="2026/1/31 60.0"></textarea>
+        <button class="btn small" id="road-bulk-go">まとめて入れる</button>
+        <div class="hint" id="road-bulk-result" role="status"></div>
+      </details>
+    </div>
     <div class="step">今月のようす</div>
     <div class="card" id="diet-month-summary"></div>
   </div>
@@ -924,7 +959,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-16';
+var APP_BUILD = '2026-12-24-17';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -1107,6 +1142,8 @@ function defaultDiet() {
       return { id: f.id, name: f.name, unit: f.unit, unitGrams: f.unitGrams,
                kcal: f.kcal, p: f.p, f: f.f, c: f.c, fav: f.fav };
     }),
+    /* road = 減量ロードマップの設定。goal は0.1kg単位(null=目標BMIの体重)、kcal は null=目標カロリー、kcal2 は null=2本目を出さない */
+    road: { goal: null, kcal: null, kcal2: null },
     weights: {}, meals: {}, mealsGrams: {},
     diary: {},
     habits: {},
@@ -1990,6 +2027,12 @@ function sanitizeDiet(src) {
     out.profile.useExerciseKcal = (p.useExerciseKcal !== false);
     out.profile.kcalNoticeSeen  = (p.kcalNoticeSeen === true);
     out.profile.habitDefsSeeded = (p.habitDefsSeeded === true);
+  }
+
+  if (src.road && typeof src.road === 'object') {
+    out.road.goal  = intIn(src.road.goal, 200, 3000, null);
+    out.road.kcal  = intIn(src.road.kcal, 500, 6000, null);
+    out.road.kcal2 = intIn(src.road.kcal2, 500, 6000, null);
   }
 
   if (src.exKcal && typeof src.exKcal === 'object') {
@@ -6042,7 +6085,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.diet-tab'), function (b
     ['today', 'review', 'settings'].forEach(function (k) {
       $('dpane-' + k).style.display = (k === name) ? '' : 'none';
     });
-    if (name === 'review') { renderDietGraph(); renderDietMonthSummary(); }
+    if (name === 'review') { renderDietGraph(); renderRoad(); renderDietMonthSummary(); }
     if (name === 'settings') { renderDietSettings(); showKcalNoticeOnce(); }
   });
 });
@@ -6713,6 +6756,247 @@ $('diet-graph').addEventListener('click', function (ev) {
     if (dist < 18 && dist < best) { best = dist; hit = pt.p; }
   });
   if (hit) $('diet-graph-note').textContent = hit.m + '/' + hit.d + '  ' + fmt1(hit.w) + 'kg';
+});
+
+/* ================= 減量ロードマップ(2026-12-24) =================
+   予測 = 1日ごとに「(消費 − 食べる量) ÷ 7200kcal」ずつ減らしていく単純な計算。
+   消費 = 基礎代謝(ミフリン式・女性) × 1.36。元のロードマップの日付に合うように決めた倍率で、
+   上の「1日の消費目安」(ハリス・ベネディクト × 活動レベル)より控えめに出る */
+var ROAD_FACTOR = 1.36, ROAD_KCAL_PER_KG = 7200, ROAD_MAX_DAYS = 1500, DAY_MS = 86400000;
+var roadHits = [];
+function roadPlans() {
+  var r = state.diet.road, out = [{ name: 'いつものメニュー', kcal: r.kcal || state.diet.profile.targetKcal, color: '--primary', dash: [] }];
+  if (r.kcal2) out.push({ name: 'スピード版', kcal: r.kcal2, color: '--early', dash: [6, 4] });
+  return out;
+}
+function roadGoal10() { return state.diet.road.goal || targetWeight10(); }
+/* 夏時間のある地域でもずれないよう、日付はカレンダーで足す */
+function roadDate(t, days) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days); }
+function roadDateText(d) { return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); }
+/* 1日ごとの体重(kg)の配列。目標に着くか、減らなくなったら終わり */
+function roadForecast(startKg, goalKg, kcal) {
+  var p = state.diet.profile, w = startKg, out = [w];
+  while (w > goalKg && out.length <= ROAD_MAX_DAYS) {
+    var gap = (10 * w + 0.625 * p.heightCm - 5 * p.age - 161) * ROAD_FACTOR - kcal;
+    if (gap < 15) break;
+    w -= gap / ROAD_KCAL_PER_KG;
+    out.push(w);
+  }
+  return { days: out, reached: w <= goalKg };
+}
+function roadDayAt(f, kg) {
+  for (var i = 0; i < f.days.length; i++) if (f.days[i] <= kg) return i;
+  return -1;
+}
+function roadTable(id, heads, rows) {
+  var tb = $(id);
+  tb.textContent = '';
+  if (!rows.length) return;
+  function tr(cells, tag, cls) {
+    var el = document.createElement('tr');
+    if (cls) el.className = cls;
+    cells.forEach(function (c) {
+      var x = document.createElement(tag);
+      if (tag === 'th') x.scope = 'col';
+      x.textContent = c;
+      el.appendChild(x);
+    });
+    tb.appendChild(el);
+  }
+  tr(heads, 'th');
+  rows.forEach(function (r) { tr(r.cells, 'td', r.cls); });
+}
+
+function renderRoad() {
+  var all = weightSeries(), goal = roadGoal10(), plans = roadPlans();
+  renderRoadSettings(goal);
+  renderRoadWeeks(all);
+  var key = $('road-key'), cv = $('road-graph'), note = $('road-note'), basis = $('road-basis');
+  key.textContent = ''; note.textContent = ''; basis.textContent = '';
+  roadHits = [];
+  roadTable('road-table', [], []);
+  cv.style.display = all.length ? '' : 'none';
+  if (!all.length) {
+    note.textContent = 'まだ記録がありません。「今日」タブで体重を記録すると、予測が出ます。';
+    return;
+  }
+  /* 出発点は、いちばん新しい記録までの7日間の平均(1日だけの上下で予測が動かないように) */
+  var last = all[all.length - 1];
+  var week = all.filter(function (p) { return p.t > roadDate(last.t, -7).getTime(); });
+  var start = week.reduce(function (a, p) { return a + p.w; }, 0) / week.length / 10;
+  var done = start <= goal / 10;
+  plans.forEach(function (pl) { pl.f = roadForecast(start, goal / 10, pl.kcal); });
+
+  [['', '記録']].concat(done ? [] : plans.map(function (pl, i) { return [i ? 'b' : 'a', pl.name + ' ' + pl.kcal.toLocaleString() + 'kcal']; }))
+    .forEach(function (k) {
+      var sp = document.createElement('span'), line = document.createElement('i');
+      line.className = k[0];
+      sp.appendChild(line);
+      sp.appendChild(document.createTextNode(k[1]));
+      key.appendChild(sp);
+    });
+  drawRoadGraph(cv, all, last, start, goal, done ? [] : plans);
+  if (done) { note.textContent = '目標の ' + fmt1(goal) + 'kg に着いています。'; return; }
+  note.textContent = 'グラフをタップすると、その日の体重が出ます。';
+
+  /* 通過点は2kgごと(多すぎるときは4kgごと)と目標 */
+  var marks = [], stepKg = start - goal / 10 > 20 ? 4 : 2;
+  for (var kg = Math.ceil(start / stepKg) * stepKg - stepKg; kg > goal / 10 + 0.5; kg -= stepKg) if (kg < start) marks.push(kg);
+  marks.push(goal / 10);
+  roadTable('road-table', ['体重'].concat(plans.map(function (pl) { return pl.name; })), marks.map(function (kg, i) {
+    return { cls: i === marks.length - 1 ? 'goal' : '', cells: [(i === marks.length - 1 ? '目標 ' : '') + kg.toFixed(1) + 'kg'].concat(plans.map(function (pl) {
+      var n = roadDayAt(pl.f, kg);
+      return n < 0 ? '—' : roadDateText(roadDate(last.t, n));
+    })) };
+  }));
+  var text = last.m + '/' + last.d + 'までの7日間の平均 ' + start.toFixed(1) + 'kg からの計算です。日付は目安で、±数週間ずれるのはふつうです。';
+  if (plans.some(function (pl) { return !pl.f.reached; })) text += ' 「—」は、この食べる量の計算では届かない体重です。';
+  var hM = state.diet.profile.heightCm / 1000;
+  if (goal / 10 / (hM * hM) < 18.5) text += ' この目標は「低体重」(BMI 18.5未満)に入ります。医師・管理栄養士に相談してください。';
+  var bmr = calcBmr(Math.round(start * 10));
+  if (plans.some(function (pl) { return pl.kcal < bmr; })) text += ' 基礎代謝(約' + bmr.toLocaleString() + 'kcal)より少ない設定があります。だるさ・ふらつき・生理の乱れがあれば、量を増やして医師に相談してください。';
+  basis.textContent = text;
+}
+
+function drawRoadGraph(cv, all, last, start, goal, plans) {
+  var ratio = window.devicePixelRatio || 1, cssW = cv.clientWidth || 300, cssH = 220;
+  cv.width = Math.round(cssW * ratio); cv.height = Math.round(cssH * ratio); cv.style.height = cssH + 'px';
+  var css = getComputedStyle(document.documentElement);
+  function token(n) { return css.getPropertyValue(n).trim(); }
+  var ctx = cv.getContext('2d');
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+  /* 記録は直近150日ぶん。予測は長いほうの終わりまで */
+  var past = all.filter(function (p) { return p.t >= last.t - 150 * DAY_MS; });
+  var ahead = plans.reduce(function (a, pl) { return Math.max(a, pl.f.days.length - 1); }, 0);
+  var t0 = past[0].t, t1 = Math.max(last.t + ahead * DAY_MS, t0 + 7 * DAY_MS);
+  var vals = past.map(function (p) { return p.w / 10; }).concat([goal / 10, start]);
+  var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+  var gap = hi - lo > 16 ? 4 : hi - lo > 6 ? 2 : 1;
+  lo = Math.floor((lo - 0.5) / gap) * gap; hi = Math.ceil((hi + 0.5) / gap) * gap;
+  var L = 32, R = 10, T = 10, B = 24, w = cssW - L - R, h = cssH - T - B;
+  function X(t) { return L + (t - t0) / (t1 - t0) * w; }
+  function Y(v) { return T + (hi - v) / (hi - lo) * h; }
+  ctx.font = '12px sans-serif'; ctx.lineWidth = 1; ctx.strokeStyle = token('--line'); ctx.fillStyle = token('--ink-2');
+  ctx.textAlign = 'right';
+  for (var v = lo; v <= hi + 0.01; v += gap) {
+    ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + w, Y(v)); ctx.stroke();
+    ctx.fillText(String(v), L - 6, Y(v) + 4);
+  }
+  /* 月の目盛り。1月と最初だけ年も出す */
+  ctx.textAlign = 'center';
+  var months = (t1 - t0) / DAY_MS / 30.4, every = [1, 2, 3, 6, 12].filter(function (n) { return months / n <= 6; })[0] || 12;
+  var d = new Date(t0), first = true;
+  for (d = new Date(d.getFullYear(), d.getMonth() + 1, 1); d.getTime() <= t1; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+    if (d.getMonth() % every) continue;
+    var x = X(d.getTime());
+    if (x < L + 14 || x > L + w - 14) continue;
+    ctx.fillText((first || d.getMonth() < every && every > 1 ? String(d.getFullYear()).slice(2) + '/' : '') + (d.getMonth() + 1) + (first ? '' : '月'), x, cssH - 6);
+    first = false;
+  }
+  ctx.save();
+  ctx.strokeStyle = token('--accent'); ctx.setLineDash([2, 4]);
+  ctx.beginPath(); ctx.moveTo(L, Y(goal / 10)); ctx.lineTo(L + w, Y(goal / 10)); ctx.stroke();
+  ctx.restore();
+  ctx.textAlign = 'left'; ctx.fillText('目標 ' + fmt1(goal) + 'kg', L + 4, Y(goal / 10) - 6);
+  function hit(t, kg, name) { roadHits.push({ x: X(t), y: Y(kg), text: roadDateText(new Date(t)) + ' ' + name + ' ' + kg.toFixed(1) + 'kg' }); }
+  ctx.lineWidth = 2; ctx.lineJoin = 'round';
+  plans.forEach(function (pl) {
+    ctx.strokeStyle = token(pl.color); ctx.setLineDash(pl.dash);
+    ctx.beginPath();
+    pl.f.days.forEach(function (kg, i) {
+      var t = roadDate(last.t, i).getTime();
+      if (i) ctx.lineTo(X(t), Y(kg)); else ctx.moveTo(X(t), Y(kg));
+      if (i && (i % 7 === 0 || i === pl.f.days.length - 1)) hit(t, kg, pl.name);
+    });
+    ctx.stroke();
+  });
+  ctx.setLineDash([]);
+  ctx.strokeStyle = token('--ink-2'); ctx.fillStyle = token('--ink');
+  ctx.beginPath();
+  past.forEach(function (p, i) { if (i) ctx.lineTo(X(p.t), Y(p.w / 10)); else ctx.moveTo(X(p.t), Y(p.w / 10)); });
+  ctx.stroke();
+  past.forEach(function (p) {
+    ctx.beginPath(); ctx.arc(X(p.t), Y(p.w / 10), 3, 0, Math.PI * 2); ctx.fill();
+    hit(p.t, p.w / 10, '記録');
+  });
+}
+$('road-graph').addEventListener('click', function (ev) {
+  var r = this.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, best = null, bd = 1e9;
+  roadHits.forEach(function (h) { var dd = Math.pow(h.x - x, 2) + Math.pow(h.y - y, 2); if (dd < bd) { bd = dd; best = h; } });
+  if (best) $('road-note').textContent = best.text;
+});
+
+function renderRoadSettings(goal) {
+  var box = $('road-settings'), r = state.diet.road, p = state.diet.profile;
+  box.textContent = '';
+  function row(label, value, key, ask, cur, lo, hi, scale) {
+    box.appendChild(dietRow(label, value, [{ text: '変更', onClick: function () {
+      var v = prompt(ask, cur);
+      if (v === null) return;
+      var t = String(v).trim(), n = parseFloat(t);
+      if (t && !(n >= lo && n <= hi)) { toast(lo + '〜' + hi + ' の数字で入れてください'); return; }
+      r[key] = t ? Math.round(n * scale) : null;
+      saveState(); renderRoad();
+    } }]));
+  }
+  row('目標の体重', fmt1(goal) + ' kg', 'goal', '目標の体重を入力(kg)\n空にすると、目標BMIの体重 ' + fmt1(targetWeight10()) + 'kg に戻ります', fmt1(goal), 20, 300, 10);
+  row('いつものメニュー', (r.kcal || p.targetKcal) + ' kcal', 'kcal', 'いつもの1日の食べる量を入力(kcal)\n空にすると、目標カロリー ' + p.targetKcal + 'kcal に戻ります', String(r.kcal || p.targetKcal), 500, 6000, 1);
+  row('スピード版', r.kcal2 ? r.kcal2 + ' kcal' : 'なし', 'kcal2', 'スピード版の1日の食べる量を入力(kcal)\n空にすると、スピード版の線を消します', r.kcal2 ? String(r.kcal2) : '', 500, 6000, 1);
+}
+
+/* 週(月〜日)ごとの平均。記録がある週だけ、新しい順に8週。増減は色で区別しない(罰しない設計) */
+function renderRoadWeeks(all) {
+  var weeks = {};
+  all.forEach(function (p) {
+    var back = (new Date(p.t).getDay() + 6) % 7, mon = roadDate(p.t, -back).getTime();
+    (weeks[mon] = weeks[mon] || []).push(p.w);
+  });
+  function avg(a) { return Math.round(a.reduce(function (x, y) { return x + y; }, 0) / a.length); }
+  var rows = Object.keys(weeks).map(Number).sort(function (a, b) { return b - a; }).slice(0, 8).map(function (mon) {
+    var a = new Date(mon), b = roadDate(mon, 6), before = weeks[roadDate(mon, -7).getTime()], diff = '—';
+    if (before) {
+      var df = avg(weeks[mon]) - avg(before);
+      diff = (df > 0 ? '+' : df < 0 ? '−' : '±') + fmt1(Math.abs(df));
+    }
+    return { cells: [(a.getMonth() + 1) + '/' + a.getDate() + '〜' + (b.getMonth() + 1) + '/' + b.getDate(), weeks[mon].length + '日', fmt1(avg(weeks[mon])) + 'kg', diff] };
+  });
+  $('road-weeks-note').textContent = rows.length ? '週は月曜〜日曜。毎日の上下より、週の平均で見ると流れがわかります。' : 'まだ記録がありません。';
+  roadTable('road-weeks', ['週', '測った日', '平均', '前週との差'], rows);
+}
+
+/* 前の体重の貼り付け。すでに記録がある日は上書きしない */
+$('road-bulk-go').addEventListener('click', function () {
+  var added = 0, kept = 0, set = 0, bad = [], now = new Date();
+  var text = $('road-bulk-in').value.replace(/[０-９．／]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+  text.split('\n').forEach(function (line) {
+    line = line.trim();
+    if (!line) return;
+    var s = line.match(/^(目標|いつも|スピード)\D*(\d+(?:\.\d+)?)\s*(?:kg|kcal)?$/i);
+    if (s) {
+      var n = parseFloat(s[2]), isGoal = s[1] === '目標';
+      if (isGoal ? n >= 20 && n <= 300 : n >= 500 && n <= 6000) {
+        state.diet.road[isGoal ? 'goal' : s[1] === 'いつも' ? 'kcal' : 'kcal2'] = Math.round(n * (isGoal ? 10 : 1));
+        set++;
+      } else bad.push(line);
+      return;
+    }
+    var x = line.match(/^(\d{4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})日?(?:\s*[(（].[)）])?[\s,、:：]+(\d{2,3}(?:\.\d+)?)\s*(?:kg)?$/i);
+    var y = x && +x[1], m = x && +x[2], d = x && +x[3], kg = x && parseFloat(x[4]);
+    if (!x || m < 1 || m > 12 || d < 1 || d > daysInMonth(y, m) || new Date(y, m - 1, d) > now || kg < 20 || kg > 300) { bad.push(line); return; }
+    var ym = ymKey(y, m), mo = state.diet.weights[ym] = state.diet.weights[ym] || {};
+    if (mo[String(d)]) { kept++; return; }
+    mo[String(d)] = Math.round(kg * 10);
+    added++;
+  });
+  if (added || set) { saveState(); renderDiet(); renderDietGraph(); renderDietMonthSummary(); renderRoad(); }
+  var msg = [];
+  if (added) msg.push(added + '日ぶんの体重を入れました。');
+  if (set) msg.push('設定を' + set + 'つ入れました。');
+  if (kept) msg.push(kept + '日は、もう記録があるのでそのままにしました。');
+  if (bad.length) msg.push('読めなかった行: ' + bad.slice(0, 5).join(' / ') + (bad.length > 5 ? ' ほか' : ''));
+  $('road-bulk-result').textContent = msg.join(' ') || '貼り付けてから押してください。';
+  $('road-bulk-in').value = bad.join('\n');
 });
 
 /* 今月のようす(できたことだけを出す。できなかった日の数は出さない) */
