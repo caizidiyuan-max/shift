@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-14 -->
+<!-- shift-calendar build 2026-12-24-15 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -152,7 +152,7 @@
   .chip-hint { padding: 12px 0; font-size: 12px; color: var(--ink-2); }
 
   /* ===== 下部メニュー ===== */
-  nav { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  nav { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding-bottom: max(0px, calc(env(safe-area-inset-bottom) - 12px)); }
   nav button { min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: none; font-size: 12px; line-height: 1.2; white-space: nowrap; }
   nav button:active { background: var(--surface-2); }
   nav .ic { width: 20px; height: 20px; }
@@ -465,10 +465,38 @@
   .share-sum b { flex: 0 0 auto; color: var(--ink); }
   .share-actions { margin-top: auto; padding-top: 8px; }
 
+  /* ===== スマホ: 余った高さをカレンダーに回す(2026-12-24)=====
+     画面の下を空けず、マスを縦に伸ばす。高さが足りない端末では 78px(幅の狭い端末は 70px)で止めて、画面をスクロールさせる */
+  @media (max-width: 859px) {
+    main { display: flex; flex-direction: column; padding-bottom: 12px; }
+    main > * { flex: 0 0 auto; }
+    main > .cal-col { flex: 1 0 auto; display: flex; flex-direction: column; }
+    .cal-col > .cal-card { flex: 1 0 auto; display: grid; }
+    #grid { grid-auto-rows: minmax(78px, 1fr); }
+    #grid .cell { aspect-ratio: auto; }
+    /* 要約が1行の日と2行の日で、カレンダーの高さが変わらないように、いつも2行ぶん取る */
+    #di-bar .di-info { min-height: 42px; }
+  }
+  @media (min-width: 361px) and (max-width: 859px) {
+    .cell .num { font-size: 15px; }
+    .cell-item { font-size: 12.5px; line-height: 17px; }
+    .cell-ex { height: 17px; line-height: 17px; }
+    .cell-ex .did { height: 17px; }
+    .cell-ex .did .ic { width: 13px; height: 13px; }
+  }
+  @media (min-width: 361px) and (max-width: 389px) {
+    .cell-ex > .ic { width: 10px; height: 10px; }
+    .cell-ex { gap: 0; }
+  }
+  @media (min-width: 390px) and (max-width: 859px) {
+    .cell-item { font-size: 13px; }
+  }
+
   /* ===== 幅の狭い端末 ===== */
   @media (max-width: 360px) {
     main { padding-left: 8px; padding-right: 8px; }
-    .cell { padding: 2px 2px 1px; aspect-ratio: 1 / 1.62; }
+    .cell { padding: 2px 2px 1px; }
+    #grid { grid-auto-rows: minmax(70px, 1fr); }
     .cell-more { right: 2px; }
     .cell.today .num { width: 18px; }
     .cell-ex .when { display: none; }
@@ -876,7 +904,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-14';
+var APP_BUILD = '2026-12-24-15';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
