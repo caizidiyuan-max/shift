@@ -112,6 +112,13 @@
   /* 今日 = 数字の丸 / 選択中 = 地色と内側の枠。形が違うので色が分からなくても区別できる */
   .cell.today .num { width: 20px; height: 20px; line-height: 20px; margin-bottom: -2px; border-radius: var(--radius-full); background: var(--accent); color: var(--accent-ink); font-weight: 700; box-shadow: var(--glow-accent); }
   .cell.selected { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--primary), inset var(--glow-primary); }
+  /* 終わった日を斜線にする(右上のボタンでオンオフ)。共有モードの過ぎた日と同じ見た目。
+     中身は隠すだけなので、オフにすれば元どおり。タップすれば下の詳細で見られる */
+  #grid.slash-past .cell.past { background: linear-gradient(to bottom right, transparent calc(50% - 1px), var(--line) calc(50% - 1px), var(--line) calc(50% + 1px), transparent calc(50% + 1px)), var(--bg); }
+  #grid.slash-past .cell.past .num { color: var(--ink-3); opacity: .6; }
+  #grid.slash-past .cell.past > :not(.num) { display: none; }
+  #past-toggle { color: var(--ink-3); }
+  #past-toggle[aria-pressed=true] { color: var(--primary); }
   .cell-item { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; font-size: 11.5px; line-height: 14px; white-space: nowrap; color: var(--ink-2); }
   .cell-item.shift { color: var(--ink); font-weight: 600; }
   .cell-item .t { min-width: 0; overflow: hidden; }
@@ -545,6 +552,12 @@
 
   /* ===== 幅の狭い端末 ===== */
   @media (max-width: 360px) {
+    header { gap: 0; padding-left: 10px; padding-right: 8px; }
+    header .ym { gap: 4px; }
+    header .m { font-size: 24px; }
+    header .y { font-size: 12px; }
+    header .icon-btn { width: 40px; }
+    .today-btn { padding: 0 10px; margin-left: 2px; white-space: nowrap; }
     main { padding-left: 8px; padding-right: 8px; }
     .cell { padding: 2px 2px 1px; }
     #grid { grid-auto-rows: minmax(70px, 1fr); }
@@ -586,6 +599,7 @@
   <symbol id="i-bike" viewBox="0 0 24 24"><path d="M12 17.5v-2.672a2 2 0 0 0-.586-1.414l-2.006-2.006a.5.5 0 0 1 .053-.754l3.116-2.337a.5.5 0 0 1 .716.123l1.113 1.67a2 2 0 0 0 1.664.89H17"/><circle cx="16" cy="5" r="1" fill="currentColor"/><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-slash-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M4 20 20 4"/></symbol>
   <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
   <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
   <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
@@ -623,6 +637,7 @@
   <div class="ym"><h1 class="m" id="ym-m">7月</h1><span class="y" id="ym-y">2026年</span></div>
   <button class="icon-btn" id="prev" aria-label="前の月"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
   <button class="icon-btn" id="next" aria-label="次の月"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+  <button class="icon-btn" id="past-toggle" aria-label="終わった日を斜線にする" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-slash-square"/></svg></button>
   <button class="today-btn" id="today-btn">今日</button>
 </header>
 
@@ -1209,7 +1224,8 @@ function defaultState() {
     shifts: {},
     stamps: {},
     stampDefs: DEFAULT_STAMPS.map(function (s) { return { label: s.label, icon: s.icon }; }),
-    settings: { userName: '' },
+    /* slashPast = 終わった日を斜線にするか(2026-12-24)。最初はオン */
+    settings: { userName: '', slashPast: true },
     /* notes = 自分で書くメモ(2026-07-28 追加)。月→日→文字列。
        AI取り込みで入る shifts[日].memo(シフト表の補足)とは別物 */
     notes: {},
@@ -1284,6 +1300,7 @@ function loadState() {
     if (d.settings && typeof d.settings === 'object' && typeof d.settings.userName === 'string') {
       s.settings.userName = d.settings.userName;
     }
+    if (d.settings && d.settings.slashPast === false) s.settings.slashPast = false;
   } catch (e) {
     /* 壊れた保存データは初期状態で開く(上書きは操作があるまでしない) */
     stateLoadFailed = true;
@@ -3173,6 +3190,9 @@ function render() {
   } catch (e) { /* 失敗してもカレンダー描画は続ける */ }
   var monthShifts = state.shifts[ym] || {};
   var monthStamps = state.stamps[ym] || {};
+  var slashPast = state.settings.slashPast !== false, todayStart = new Date(tY, tM - 1, tD);
+  grid.classList.toggle('slash-past', slashPast);
+  $('past-toggle').setAttribute('aria-pressed', String(slashPast));
 
   for (var i = 0; i < totalCells; i++) {
     var cell = document.createElement('div');
@@ -3211,6 +3231,7 @@ function render() {
       })(dayNum, i < offset);
     } else {
       if (cur.y === tY && cur.m === tM && dayNum === tD) { cell.className += ' today'; cell.setAttribute('aria-current', 'date'); }
+      if (new Date(cur.y, cur.m - 1, dayNum) < todayStart) cell.className += ' past';
       if (selected && selected.y === cur.y && selected.m === cur.m && selected.d === dayNum) {
         cell.className += ' selected';
       }
@@ -6133,6 +6154,12 @@ function foodUnitLabel(f) {
   return /^[0-9]/.test(u) ? u : ('1' + u);
 }
 
+$('past-toggle').addEventListener('click', function () {
+  state.settings.slashPast = state.settings.slashPast === false;
+  saveState();
+  render();
+  toast(state.settings.slashPast ? '終わった日を斜線にしました' : '終わった日も中身を表示します');
+});
 $('nav-diet').addEventListener('click', function () {
   renderDiet();
   openSheet('diet');
@@ -7816,6 +7843,7 @@ $('backup-restore').addEventListener('click', function () {
   if (d.settings && typeof d.settings === 'object' && typeof d.settings.userName === 'string') {
     s.settings.userName = d.settings.userName;
   }
+  if (d.settings && d.settings.slashPast === false) s.settings.slashPast = false;
   state = s;
   /* 復元は正常な操作。起動時の読み込み失敗の印が残っていると入れ替えがスキップされるので戻す */
   stateLoadFailed = false;
