@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-17 -->
+<!-- shift-calendar build 2026-12-24-18 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -415,6 +415,22 @@
   .range-btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); font-size: 14px; }
   .range-btn.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); font-weight: 600; }
   #diet-graph { display: block; width: 100%; }
+  /* 最後に体重を測った日 */
+  .last-weighed { margin: 12px 4px 0; font-size: 14px; color: var(--ink-2); }
+  .last-weighed b { font-size: 20px; color: var(--ink); }
+  /* 体組成の結果。体組成計の印刷の紙に似せる(ここだけ明るい紙の色) */
+  .slip { max-width: 300px; margin: 0 auto; padding: 14px 14px 16px; background: #E6EBF0; color: #14181D; border-radius: 2px; font-family: ui-monospace, Menlo, "Hiragino Sans", "Noto Sans JP", monospace; font-size: 14px; }
+  .slip-date { text-align: center; }
+  .slip-ago { margin-bottom: 8px; text-align: center; font-weight: 700; }
+  .slip-bar { padding: 1px 0; background: #14181D; color: #E6EBF0; text-align: center; }
+  .slip-box { padding: 6px 8px; border: 1px solid #14181D; border-top: 0; }
+  .slip-row { display: flex; align-items: baseline; gap: 6px; }
+  .slip-row .n { flex: 1 1 auto; }
+  .slip-row .u { flex: 0 0 34px; }
+  .slip-gap { height: 10px; }
+  .slip-shape { padding: 8px; border: 1px solid #14181D; text-align: center; }
+  .slip-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+  .slip-nav .icon-btn:disabled { opacity: .3; }
   /* 減量ロードマップ(予測・週平均) */
   #road-graph { display: block; width: 100%; }
   .road-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; font-size: 13px; }
@@ -780,7 +796,23 @@
 
   <!-- タブ2: ふりかえり -->
   <div class="diet-pane" id="dpane-review" style="display:none;">
-    <div class="step first">体重グラフ</div>
+    <div class="last-weighed" id="last-weighed"></div>
+    <div class="step first">体組成計の写真から入れる</div>
+    <div class="card">
+      <div class="step-head"><span class="step-no">1</span>お願い文をコピーして、写真と一緒にAIへ</div>
+      <button class="btn" id="body-prompt"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>AIへのお願い文をコピー</button>
+      <div class="hint" style="margin-top:12px;">結果の紙の写真と一緒に、いつも使っている AI(Claude・Gemini など)に送ってください。写真は何枚でもOKです。氏名が印字されていたら、隠してから送ると安心です。</div>
+      <div class="step-head" style="margin-top:16px;"><span class="step-no">2</span>返事を貼って取り込む</div>
+      <textarea id="body-in" aria-label="AIの返事" placeholder="AI の返事をまるごと貼り付けてOK"></textarea>
+      <button class="btn sub" id="body-go"><svg class="ic" aria-hidden="true"><use href="#i-scan-search"/></svg>取り込み</button>
+      <div class="result-box" id="body-result"></div>
+    </div>
+    <div class="step">体組成の記録</div>
+    <div class="card">
+      <div id="body-slip"></div>
+      <div class="hint" id="body-note" style="margin:8px 0 0;"></div>
+    </div>
+    <div class="step">体重グラフ</div>
     <div class="card">
       <div class="graph-range">
         <button class="range-btn on" data-range="30">30日</button>
@@ -810,21 +842,6 @@
         <button class="btn small" id="road-bulk-go">まとめて入れる</button>
         <div class="hint" id="road-bulk-result" role="status"></div>
       </details>
-    </div>
-    <div class="step">体組成の記録</div>
-    <div class="card">
-      <div id="body-list"></div>
-      <div class="hint" id="body-note" style="margin:8px 0 0;"></div>
-    </div>
-    <div class="card">
-      <div class="step-head"><span class="step-no">1</span>お願い文をコピーする</div>
-      <button class="btn sub" id="body-prompt"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>AIへのお願い文をコピー</button>
-      <div class="step-head" style="margin-top:16px;"><span class="step-no">2</span>AIに結果の写真と一緒に送る</div>
-      <div class="hint">体組成計の結果(紙・画面)の写真と、1のお願い文を、いつも使っている AI(Claude・Gemini など)に送ってください。写真は何枚でもOKです。名前が写っていたら、隠してから送ると安心です。</div>
-      <div class="step-head" style="margin-top:16px;"><span class="step-no">3</span>返ってきた返事を貼って取り込む</div>
-      <textarea id="body-in" aria-label="AIの返事" placeholder="AI の返事をまるごと貼り付けてOK"></textarea>
-      <button class="btn" id="body-go"><svg class="ic" aria-hidden="true"><use href="#i-scan-search"/></svg>取り込み</button>
-      <div class="result-box" id="body-result"></div>
     </div>
     <div class="step">今月のようす</div>
     <div class="card" id="diet-month-summary"></div>
@@ -974,7 +991,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-17';
+var APP_BUILD = '2026-12-24-18';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -1134,11 +1151,12 @@ var DEFAULT_HABITS = [
   { id: 'h6', label: '22時就寝' }
 ];
 
-/* 体組成の項目: [キー, 名前, 下限, 上限, 倍率]。倍率10 = 0.1単位の整数で持つ */
+/* 体組成の項目(印刷の並び順): [キー, 名前, 下限, 上限, 倍率, 単位]。倍率10 = 0.1単位の整数で持つ */
 var BODY_KEYS = [
-  ['weight', '体重', 20, 300, 10], ['fatRate', '体脂肪率', 1, 75, 10], ['fatMass', '脂肪量', 0.5, 200, 10],
-  ['lean', '除脂肪量', 10, 200, 10], ['muscle', '筋肉量', 5, 200, 10], ['bmr', '基礎代謝', 500, 5000, 1],
-  ['visceral', '内臓脂肪レベル', 0.5, 60, 10], ['clothes', '着衣量', 0, 10, 10]
+  ['clothes', '着衣量', 0, 10, 10, 'kg'], ['weight', '体重', 20, 300, 10, 'kg'], ['fatRate', '体脂肪率', 1, 75, 10, '%'],
+  ['fatMass', '脂肪量', 0.5, 200, 10, 'kg'], ['lean', '除脂肪量', 10, 200, 10, 'kg'], ['muscle', '筋肉量', 5, 200, 10, 'kg'],
+  ['muscleRate', '筋肉率', 10, 99, 10, '%'], ['water', '体水分量', 5, 200, 10, 'kg'], ['waterRate', '体水分率', 10, 90, 10, '%'],
+  ['bone', '推定骨量', 0.5, 10, 10, 'kg'], ['bmr', '基礎代謝量', 500, 5000, 1, 'kcal'], ['visceral', '内臓脂肪レベル', 0.5, 60, 10, '']
 ];
 function defaultDiet() {
   return {
@@ -2005,6 +2023,7 @@ function cleanBody(v) {
     if (typeof n === 'number' && isFinite(n) && n >= k[2] * k[4] && n <= k[3] * k[4]) o[k[0]] = Math.round(n);
   });
   if (typeof v.time === 'string' && /^([01]?\d|2[0-3]):[0-5]\d$/.test(v.time)) o.time = v.time;
+  if (typeof v.shape === 'string' && v.shape.trim()) o.shape = v.shape.trim().slice(0, 20);
   return o.weight ? o : null;
 }
 function sanitizeDiet(src) {
@@ -6136,11 +6155,11 @@ function renderDiet() {
   var box = $('diet-weight');
   if (todays !== undefined) {
     box.value = fmt1(todays);
-    $('diet-weight-prev').textContent = 'この日の記録: ' + fmt1(todays) + 'kg(直すこともできます)';
+    $('diet-weight-prev').textContent = 'この日(' + daysAgoText(dateStrOf(day.y, day.m, day.d)) + ')の記録: ' + fmt1(todays) + 'kg(直すこともできます)';
   } else if (prev.weight !== null) {
     box.value = fmt1(prev.weight);   /* 前回値を入れておくだけ。保存はしない */
     var pk = prev.dateKey.split('-');
-    $('diet-weight-prev').textContent = '前回(' + parseInt(pk[1], 10) + '/' + parseInt(pk[2], 10) + ')の記録: ' + fmt1(prev.weight) + 'kg';
+    $('diet-weight-prev').textContent = '前回の記録: ' + daysAgoText(prev.dateKey) + '(' + parseInt(pk[1], 10) + '/' + parseInt(pk[2], 10) + ')・' + fmt1(prev.weight) + 'kg';
   } else {
     box.value = fmt1(state.diet.profile.startWeight);
     $('diet-weight-prev').textContent = 'まだ記録がありません。数字を直して「記録」を押すと保存されます';
@@ -7004,10 +7023,11 @@ function renderRoadWeeks(all) {
 function bodyPrompt() {
   return ['添付した写真は、体組成計(タニタなど)の測定結果です。数字を読み取って、下の形のコードだけを返してください。',
     '',
-    '{"kind":"body-import","version":1,"records":[{"date":"2026-01-31","time":"07:30","weight":60.0,"fatRate":30.0,"fatMass":18.0,"lean":42.0,"muscle":39.5,"bmr":1250,"visceral":4,"clothes":1.0}]}',
+    '{"kind":"body-import","version":1,"records":[{"date":"2026-01-31","time":"07:30","clothes":1.0,"weight":60.0,"fatRate":30.0,"fatMass":18.0,"lean":42.0,"muscle":39.5,"muscleRate":65.8,"water":31.0,"waterRate":51.7,"bone":2.5,"bmr":1250,"visceral":4,"shape":"標準型"}]}',
     '',
     '・上の数字は書き方の見本です。必ず写真の数字に置きかえてください。',
-    '・date=測定日、time=測定時刻(24時間)、weight=体重kg、fatRate=体脂肪率%、fatMass=脂肪量kg、lean=除脂肪量kg、muscle=筋肉量kg、bmr=基礎代謝kcal、visceral=内臓脂肪レベル、clothes=着衣量(風袋)kg',
+    '・date=測定日、time=測定時刻(24時間)、clothes=着衣量(PT)kg、weight=体重kg、fatRate=体脂肪率%、fatMass=脂肪量kg、lean=除脂肪量kg、muscle=筋肉量kg、muscleRate=筋肉率%、water=体水分量kg、waterRate=体水分率%、bone=推定骨量kg、bmr=基礎代謝量kcal、visceral=内臓脂肪レベル、shape=体型判定の文字(☆は除く)',
+    '・「標準体重」「体脂肪標準範囲」は測定結果ではないので、使わないでください。',
     '・写真に無い項目や、はっきり読めない項目は null にしてください。推測や計算で埋めないでください。',
     '・写真が何枚かあるときは、records に1回の測定ごとに1つずつ入れてください。',
     '・名前・ID・生年月日は書かないでください。'].join('\n');
@@ -7031,19 +7051,22 @@ function readBodyRecord(r) {
     else warn.push(k[1] + 'の数字がおかしいので入れません');
   });
   raw.time = String(r.time || '').slice(0, 5);
+  raw.shape = r.shape;
   var v = cleanBody(raw);
   if (!v) return { bad: name + '(体重が読めない)' };
   if (v.fatMass && v.lean && Math.abs(v.fatMass + v.lean - v.weight) > 3) warn.push('脂肪量+除脂肪量が体重と合いません');
   if (v.fatMass && v.fatRate && Math.abs(v.fatMass / v.weight * 1000 - v.fatRate) > 6) warn.push('体脂肪率と脂肪量が合いません');
+  if (v.muscle && v.muscleRate && Math.abs(v.muscle / v.weight * 1000 - v.muscleRate) > 6) warn.push('筋肉率と筋肉量が合いません');
+  if (v.water && v.waterRate && Math.abs(v.water / v.weight * 1000 - v.waterRate) > 6) warn.push('体水分率と体水分量が合いません');
   if (v.muscle && v.lean && v.muscle > v.lean) warn.push('筋肉量が除脂肪量より多くなっています');
   return { y: y, m: m, d: d, name: name, v: v, warn: warn };
 }
+function bodyNum(k, v) {
+  return k[4] === 1 ? String(v[k[0]]) : k[0] === 'visceral' ? String(v.visceral / 10) : fmt1(v[k[0]]);
+}
 function bodySummary(v) {
-  return BODY_KEYS.filter(function (k) { return v[k[0]]; }).map(function (k) {
-    var unit = k[0] === 'fatRate' ? '%' : k[0] === 'bmr' ? 'kcal' : k[0] === 'visceral' ? '' : 'kg';
-    var n = k[0] === 'bmr' ? v.bmr.toLocaleString() : k[0] === 'visceral' ? String(v.visceral / 10) : fmt1(v[k[0]]);
-    return k[1] + ' ' + n + unit;
-  });
+  return BODY_KEYS.filter(function (k) { return v[k[0]]; }).map(function (k) { return k[1] + ' ' + bodyNum(k, v) + k[5]; })
+    .concat(v.shape ? ['体型 ' + v.shape] : []);
 }
 
 $('body-go').addEventListener('click', function () {
@@ -7076,6 +7099,7 @@ $('body-go').addEventListener('click', function () {
     (state.diet.body[ym] = state.diet.body[ym] || {})[dk] = o.v;
     if (!oldW) (state.diet.weights[ym] = state.diet.weights[ym] || {})[dk] = o.v.weight;
     done++;
+    bodySlipKey = null;   /* 入れたあとは、いちばん新しい紙を出す */
     addLine(box, o.name + ' を入れました' + (oldW && oldW !== o.v.weight ? '(体重の記録は、前からある ' + fmt1(oldW) + 'kg のままです)' : ''), 'circle-check');
   });
   if (bad.length) addLine(box, '取り込めなかった記録: ' + bad.join('、'), 'triangle-alert');
@@ -7086,38 +7110,104 @@ $('body-go').addEventListener('click', function () {
   }
 });
 
-/* 新しい順に10件。前回との差も出す(増減は色で区別しない) */
+/* 体組成計の紙に似せて1回分ずつ出す。左右のボタンで前後の記録へ(増減は色で区別しない) */
+var bodySlipKey = null;
 function renderBody() {
-  var list = $('body-list'), all = [];
-  list.textContent = '';
+  renderLastWeighed();
+  var box = $('body-slip'), all = [];
+  box.textContent = '';
   Object.keys(state.diet.body).forEach(function (ym) {
     Object.keys(state.diet.body[ym]).forEach(function (dk) {
       all.push({ ym: ym, dk: dk, key: ym + '-' + pad2(+dk), v: state.diet.body[ym][dk] });
     });
   });
   all.sort(function (a, b) { return a.key < b.key ? 1 : -1; });
-  $('body-note').textContent = all.length ? '同じ機械で、朝の同じ条件で測ると比べやすくなります。' : 'まだ記録がありません。下の1〜3で、結果の写真から入れられます。';
-  all.slice(0, 10).forEach(function (r, i) {
-    var v = r.v, prev = all[i + 1], date = +r.ym.slice(0, 4) + '/' + +r.ym.slice(5) + '/' + r.dk;
-    var row = dietRow(date + (v.time ? ' ' + v.time : ''), v.fatRate ? '体脂肪 ' + fmt1(v.fatRate) + '%' : fmt1(v.weight) + 'kg', []);
-    var lab = row.querySelector('.dr-label');
-    function sub(text) { var e = document.createElement('span'); e.className = 'dr-auto'; e.textContent = text; lab.appendChild(e); }
-    sub(bodySummary(v).filter(function (t) { return t.indexOf('体脂肪率') < 0; }).join('・'));
-    var diffs = prev ? [['fatMass', '脂肪'], ['muscle', '筋肉']].filter(function (k) { return v[k[0]] && prev.v[k[0]]; }).map(function (k) {
-      var n = v[k[0]] - prev.v[k[0]];
-      return k[1] + ' ' + (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt1(Math.abs(n)) + 'kg';
-    }) : [];
-    if (diffs.length) sub('前回から ' + diffs.join('・'));
-    var del = iconButton('trash-2', date + ' の体組成の記録を消す', 'del');
-    del.addEventListener('click', function () {
-      if (!confirm(date + ' の体組成の記録を消しますか?\n(体重の記録は残ります)')) return;
-      delete state.diet.body[r.ym][r.dk];
-      if (!Object.keys(state.diet.body[r.ym]).length) delete state.diet.body[r.ym];
-      saveState(); renderBody();
+  $('body-note').textContent = all.length ? '同じ機械で、朝の同じ条件で測ると比べやすくなります。' : 'まだ記録がありません。上の1・2で、結果の写真から入れられます。';
+  if (!all.length) return;
+  var at = 0;
+  all.forEach(function (r, i) { if (r.key === bodySlipKey) at = i; });
+  var r = all[at], v = r.v, prev = all[at + 1], y = +r.ym.slice(0, 4), m = +r.ym.slice(5), d = +r.dk;
+  function el(cls, text, parent) {
+    var e = document.createElement('div');
+    e.className = cls;
+    if (text) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function line(parent, name, num, unit) {
+    var row = el('slip-row', '', parent);
+    [['n', name], ['v', num], ['u', unit]].forEach(function (c) {
+      var x = document.createElement('span');
+      x.className = c[0]; x.textContent = c[1];
+      row.appendChild(x);
     });
-    row.appendChild(del);
-    list.appendChild(row);
+  }
+  var slip = el('slip', '', box);
+  el('slip-date', y + '/' + pad2(m) + '/' + pad2(d) + '(' + WEEK_JA_SHORT[new Date(y, m - 1, d).getDay()] + ')' + (v.time || ''), slip);
+  el('slip-ago', daysAgoText(r.key), slip);
+  el('slip-bar', '測定結果', slip);
+  var res = el('slip-box', '', slip);
+  BODY_KEYS.forEach(function (k) { if (k[0] !== 'clothes' && v[k[0]]) line(res, k[1], bodyNum(k, v), k[5]); });
+  el('slip-gap', '', res);
+  line(res, 'BMI', calcBmi(v.weight, state.diet.profile.heightCm).toFixed(1), '');
+  if (v.clothes) line(res, '着衣量', fmt1(v.clothes), 'kg');
+  if (prev) {
+    var diffs = ['weight', 'fatRate', 'fatMass', 'muscle'].map(function (key) {
+      return BODY_KEYS.filter(function (k) { return k[0] === key; })[0];
+    }).filter(function (k) { return v[k[0]] && prev.v[k[0]]; });
+    el('slip-gap', '', slip);
+    el('slip-bar', '前回(' + +prev.ym.slice(5) + '/' + prev.dk + ')から', slip);
+    var df = el('slip-box', '', slip);
+    diffs.forEach(function (k) {
+      var n = v[k[0]] - prev.v[k[0]];
+      line(df, k[1], (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt1(Math.abs(n)), k[5]);
+    });
+  }
+  if (v.shape) { el('slip-gap', '', slip); el('slip-shape', '☆' + v.shape + '☆', slip); }
+
+  var nav = el('slip-nav', '', box);
+  function go(icon, label, to) {
+    var b = iconButton(icon, label);
+    b.disabled = !all[to];
+    b.addEventListener('click', function () { bodySlipKey = all[to].key; renderBody(); });
+    nav.appendChild(b);
+  }
+  go('chevron-left', '前の記録', at + 1);
+  var pos = document.createElement('span');
+  pos.textContent = (all.length - at) + ' / ' + all.length + '回目';
+  nav.appendChild(pos);
+  go('chevron-right', '次の記録', at - 1);
+  var name = y + '/' + m + '/' + d, del = iconButton('trash-2', name + ' の体組成の記録を消す', 'del');
+  del.addEventListener('click', function () {
+    if (!confirm(name + ' の体組成の記録を消しますか?\n(体重の記録は残ります)')) return;
+    delete state.diet.body[r.ym][r.dk];
+    if (!Object.keys(state.diet.body[r.ym]).length) delete state.diet.body[r.ym];
+    bodySlipKey = null;
+    saveState(); renderBody();
   });
+  nav.appendChild(del);
+}
+
+/* 「YYYY-MM-DD」が今日から何日前か */
+function daysAgoText(key) {
+  var a = key.split('-'), t = new Date();
+  var n = Math.round((Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) - Date.UTC(+a[0], a[1] - 1, +a[2])) / 86400000);
+  return n === 0 ? '今日' : n === 1 ? '昨日' : n > 0 ? n + '日前' : -n + '日後';
+}
+/* 最後に体重を測ったのが何日前か(先の日付の記録は数えない) */
+function lastWeighed() {
+  var t = new Date();
+  return latestWeightBefore(t.getFullYear(), t.getMonth() + 1, t.getDate());
+}
+function renderLastWeighed() {
+  var box = $('last-weighed'), r = lastWeighed();
+  box.textContent = '';
+  if (r.weight === null) { box.textContent = '体重の記録はまだありません'; return; }
+  var a = r.dateKey.split('-'), b = document.createElement('b');
+  b.textContent = daysAgoText(r.dateKey);
+  box.appendChild(document.createTextNode('最後に体重を測った日 '));
+  box.appendChild(b);
+  box.appendChild(document.createTextNode(' (' + +a[1] + '/' + +a[2] + '・' + fmt1(r.weight) + 'kg)'));
 }
 
 /* 前の体重の貼り付け。すでに記録がある日は上書きしない */
@@ -7144,7 +7234,7 @@ $('road-bulk-go').addEventListener('click', function () {
     mo[String(d)] = Math.round(kg * 10);
     added++;
   });
-  if (added || set) { saveState(); renderDiet(); renderDietGraph(); renderDietMonthSummary(); renderRoad(); }
+  if (added || set) { saveState(); renderDiet(); renderDietGraph(); renderDietMonthSummary(); renderRoad(); renderLastWeighed(); }
   var msg = [];
   if (added) msg.push(added + '日ぶんの体重を入れました。');
   if (set) msg.push('設定を' + set + 'つ入れました。');
