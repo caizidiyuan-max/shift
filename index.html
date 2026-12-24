@@ -455,6 +455,7 @@
   .share-cell.today .d { background: var(--accent); color: var(--accent-ink); box-shadow: var(--glow-accent); }
   .share-tag { width: 94%; padding: 2px 0; border: 1px solid transparent; border-radius: var(--radius-s); font-size: 13px; font-weight: 700; line-height: 18px; text-align: center; white-space: nowrap; color: var(--primary-ink); }
   .share-tag.two { padding: 0; font-size: 12px; line-height: 14px; }
+  .share-tag.two div { font-size: 11.5px; letter-spacing: -.06em; }
   .sk-off { background: var(--ok); }
   .sk-early { background: var(--early); }
   .sk-late { background: var(--late); }
@@ -505,6 +506,7 @@
     .rec-label { min-width: 60px; }
     .share-cell { aspect-ratio: 1 / 1.6; padding-left: 1px; padding-right: 1px; }
     .share-tag { width: 100%; font-size: 12px; }
+    .share-tag.two div { font-size: 10px; }   /* 幅が40pxしかないので、ここだけ下限より小さくする */
     .share-actions .btn { padding: 0 4px; font-size: 14px; }
   }
   /* ===== パソコン: 左にカレンダー、右に選択日の詳細 ===== */
@@ -7413,7 +7415,8 @@ function syncFeelcycleFromMail() {
    人に見せるための画面。休み・早番・遅番だけを大きく出し、画像かテキストで送れる。
    state.shifts を読むだけで、何も保存しない。
    ★ 人に見せる画面なので、メモ・時刻・スタンプ・運動・食事は出さない。
-     希休・有休は区別せず「休み」、健診は「日勤(健診)」と出す(9時〜18時の勤務)。ほかの種類に当てはまらないシフト(応援・店舗名など)は、
+     希休・有休は区別せず「休み」、健診は「日勤(健診)」、他院へのヘルプは「日勤(ヘルプ)」と出す(9時〜18時の勤務)。
+     ほかの種類に当てはまらないシフト(会議・研修の略語など)は、
      名前を出さず全部「MT」にする(「その他」は使わない。ユーザー指定 2026-12-24) */
 /* hours は決まった勤務時間(ユーザー指定 2026-12-24)。変わったらここだけ直す。
    listed: 日にちを画面に並べる / copied: テキストのコピーに入れる
@@ -7428,10 +7431,19 @@ var SHARE_KINDS = [
 ];
 var shareCur = null;   /* 共有モードで見ている月 {y, m}。カレンダー本体の月とは別に動く */
 
-function isCheckupLabel(label) { return /^(健診|検診|健康診断)/.test(label); }
+/* 時間は日勤と同じで、かっこで補足を付ける日(ユーザー指定 2026-12-24)。「日勤(健診)」「日勤(ヘルプ)」。
+   店舗名だけが書いてある日は、その店舗へのヘルプ。店舗名は人に見せない。増えたらここに足す */
+var SHARE_DAY_SUBS = [
+  { sub: '健診', re: /^(健診|検診|健康診断)/ },
+  { sub: 'ヘルプ', re: /応援|ヘルプ|^(横浜西口|新横|小田原)/ }
+];
+function shareDaySub(label) {
+  var hit = SHARE_DAY_SUBS.filter(function (x) { return x.re.test(label); })[0];
+  return hit ? '(' + hit.sub + ')' : '';
+}
 function shareKindOf(label) {
   var id = isOffShiftLabel(label) ? 'off' : /^半(9|日|休)/.test(label) ? 'half' :
-    isCheckupLabel(label) ? 'day' : '';   /* 書き方が「半日」などでも「半9」にそろえる(ユーザー指定) */
+    shareDaySub(label) ? 'day' : '';   /* 書き方が「半日」などでも「半9」にそろえる(ユーザー指定) */
   return SHARE_KINDS.filter(function (k) { return id ? k.id === id : k.name === label; })[0] || SHARE_KINDS[SHARE_KINDS.length - 1];   /* 最後 = MT */
 }
 /* 登録してある開始時刻が、その種類の決まった時間と違うか(時刻が無い・読めないときは false) */
@@ -7444,7 +7456,7 @@ function shareMonth(y, m) {
   var offset = (new Date(y, m - 1, 1).getDay() + 6) % 7, dim = daysInMonth(y, m);
   var prevDim = new Date(y, m - 1, 0).getDate();
   var mo = state.shifts[ymKey(y, m)] || {};
-  var out = { cells: [], days: {}, blank: 0, odd: [], kinds: [], checkup: [] };   /* checkup: 日勤のうち健診の日 */
+  var out = { cells: [], days: {}, blank: 0, odd: [], kinds: [], subs: {} };   /* subs: 日勤のうち、かっこの補足が付く日 */
   for (var i = 0; i < Math.ceil((offset + dim) / 7) * 7; i++) {
     var d = i - offset + 1, cell = { d: d, col: i % 7, inMonth: d >= 1 && d <= dim, kind: null };
     if (d < 1) cell.d = prevDim + d;
@@ -7454,9 +7466,9 @@ function shareMonth(y, m) {
       if (sh) {
         cell.kind = shareKindOf(sh.label);
         if (shareTimeDiffers(cell.kind, sh.time)) out.odd.push(d + '日');
-        cell.sub = isCheckupLabel(sh.label) ? '(健診)' : '';   /* マスの2段目に出す補足 */
+        cell.sub = shareDaySub(sh.label);   /* マスの2段目に出す補足 */
         var list = out.days[cell.kind.id] = out.days[cell.kind.id] || [];
-        (cell.sub ? out.checkup : list).push(d + '日(' + '月火水木金土日'.charAt(cell.col) + ')');
+        (cell.sub ? (out.subs[cell.sub] = out.subs[cell.sub] || []) : list).push(d + '日(' + '月火水木金土日'.charAt(cell.col) + ')');
       } else out.blank++;
     }
     out.cells.push(cell);
@@ -7548,7 +7560,7 @@ function drawShareImage(y, m) {
     var ink = plain(cell.kind) ? '--ink-2' : '--primary-ink', mid = cx + CW / 2;
     box(cx + 8, cy + (cell.sub ? 64 : 76), CW - 16, cell.sub ? 84 : 60, 8, cell.kind.color, plain(cell.kind));
     text(cell.kind.name, mid, cy + (cell.sub ? 101 : 119), cell.sub ? 34 : 38, 700, ink, 'center');
-    if (cell.sub) text(cell.sub, mid, cy + 138, 34, 700, ink, 'center');
+    if (cell.sub) text(cell.sub, mid, cy + 137, 29, 700, ink, 'center');
   });
   return c;
 }
@@ -7582,7 +7594,7 @@ $('share-copy').addEventListener('click', function () {
   var lines = [shareCur.m + '月のシフト'];
   data.kinds.forEach(function (k) {
     if (k.copied && data.days[k.id].length) lines.push(k.name + ': ' + data.days[k.id].join('・'));
-    if (k.id === 'day' && data.checkup.length) lines.push('日勤(健診): ' + data.checkup.join('・'));
+    if (k.id === 'day') Object.keys(data.subs).forEach(function (sub) { lines.push(k.name + sub + ': ' + data.subs[sub].join('・')); });
   });
   copyText(lines.join('\n'), 'コピーしました。LINEなどに貼ってください');
 });
