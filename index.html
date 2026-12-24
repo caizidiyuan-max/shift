@@ -24,7 +24,7 @@
     --accent: #FF2E88;  --accent-ink: #FFFFFF;
     --sat: #00C2D1; --sun: #FF2E88;
     --danger: #FF5C5C; --warn: #E8A0C8; --ok: #3DDC97;
-    --early: #FFB84D; --late: #7C8CF8; --half: #F2E6A2;   /* 共有モードの早番・遅番・半9(休みは --ok) */
+    --early: #FFB84D; --late: #7C8CF8; --half: #F2E6A2; --slash: #3F5B6B;   /* 共有モードの早番・遅番・半9(休みは --ok) */
     --warn-soft: #1A0F1E; --danger-soft: rgba(255,92,92,.12); --ok-soft: rgba(61,220,151,.12);
     --backdrop: rgba(0,0,0,.65);
     --radius-s: 4px; --radius-m: 6px; --radius-l: 8px; --radius-sheet: 12px; --radius-full: 999px;
@@ -453,8 +453,8 @@
   .share-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; aspect-ratio: 1 / 1.25; padding: 5px 2px 2px; background: var(--surface); }
   .share-cell[role=button] { cursor: pointer; }
   /* 遊べない日: 裏返して、斜線だけにする(シフトは出さない) */
-  .share-cell.ng, .share-legend .ng { background: linear-gradient(to bottom right, transparent calc(50% - 1px), var(--ink-2) calc(50% - 1px), var(--ink-2) calc(50% + 1px), transparent calc(50% + 1px)), var(--surface-2); }
-  .share-cell.ng:not(.today) .d { color: var(--ink-3); }
+  .share-cell.ng, .share-legend .ng { background: linear-gradient(to bottom right, transparent calc(50% - 1px), var(--slash) calc(50% - 1px), var(--slash) calc(50% + 1px), transparent calc(50% + 1px)), var(--bg); }
+  .share-cell.ng.ng:not(.today) .d { color: var(--ink-3); font-weight: 400; opacity: .75; }
   /* 今日より前の日: 候補にならないので、薄い斜線と薄い数字で沈ませる */
   .share-cell.past { background: linear-gradient(to bottom right, transparent calc(50% - 1px), var(--line) calc(50% - 1px), var(--line) calc(50% + 1px), transparent calc(50% + 1px)), var(--bg); }
   .share-cell.past.past .d { color: var(--ink-3); font-weight: 400; opacity: .6; }
@@ -7617,9 +7617,9 @@ function drawShareImage(y, m) {
   });
   function dot(px, py, r) { x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fillStyle = color('--accent'); x.fill(); }
   function slash(px, py, w, h, past) {   /* 遊べない日・過ぎた日の斜線(左下から右上) */
-    x.fillStyle = color(past ? '--bg' : '--surface-2'); x.fillRect(px, py, w, h);
+    x.fillStyle = color('--bg'); x.fillRect(px, py, w, h);
     x.beginPath(); x.moveTo(px, py + h); x.lineTo(px + w, py);
-    x.strokeStyle = color(past ? '--line' : '--ink-2'); x.lineWidth = 4; x.stroke();
+    x.strokeStyle = color(past ? '--line' : '--slash'); x.lineWidth = 4; x.stroke();
   }
   extras.forEach(function (name, i) {
     var n = data.kinds.length + i, ex = GX + (n % 2) * 500, ey = 150 + Math.floor(n / 2) * 60;
@@ -7637,8 +7637,8 @@ function drawShareImage(y, m) {
     x.fillStyle = color(cell.inMonth ? '--surface' : '--bg'); x.fillRect(cx, cy, CW, CH);
     if (cell.ng || cell.past) slash(cx, cy, CW, CH, cell.past);
     x.strokeStyle = color('--line'); x.lineWidth = 2; x.strokeRect(cx, cy, CW, CH);
-    if (cell.past) x.globalAlpha = 0.6;
-    text(cell.d, cx + CW / 2, cy + 52, 40, cell.inMonth && !cell.past ? 700 : 400,
+    if (cell.past || cell.ng) x.globalAlpha = cell.past ? 0.6 : 0.75;
+    text(cell.d, cx + CW / 2, cy + 52, 40, cell.inMonth && !cell.past && !cell.ng ? 700 : 400,
       !cell.inMonth || cell.ng || cell.past ? '--ink-3' : cell.col === 5 ? '--sat' : cell.col === 6 ? '--sun' : '--ink', 'center');
     x.globalAlpha = 1;
     if (cell.busy) dot(cx + CW - 20, cy + 22, 11);
