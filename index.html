@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-10 -->
+<!-- shift-calendar build 2026-12-24-11 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -1497,7 +1497,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-10';
+var APP_BUILD = '2026-12-24-11';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -3614,7 +3614,7 @@ function buildCellExerciseLine(ym, d, shEntry, maxW, stampNames) {
       feelMark = feelMark.replace('🌙', '') + '消'; feelMarkShort = feelMarkShort.replace('🌙', '') + '消';
     }
     /* 2026-12-24: 過ぎた日は、行った日だけ出す(行かなかった日の予定・🌙・「消」は出さない) */
-    if (isPast && doneN === 0) hasFeel = false;
+    if (doneN === 0 && (isPast || (res.count > 0 && restN >= res.count))) hasFeel = false;   /* 全部🌙にした日も出さない */
     if (isPast) { feelMark = '✓' + (doneN > 1 ? doneN : ''); feelMarkShort = '✓'; }
   }
   var muscleDays = state.exercise.muscle[ym] || [];
@@ -3622,7 +3622,7 @@ function buildCellExerciseLine(ym, d, shEntry, maxW, stampNames) {
   var muscleExtraN = getMuscleExtraCount(ym, d);
   var didMuscle = didMuscleOn(ds);   /* 種目の記録・✓・臨時のどれかがある */
   /* 2026-12-24: 過ぎた日は、やった日だけ出す */
-  var hasMuscle = isPast ? didMuscle : (isMuscleScheduled || didMuscle);
+  var hasMuscle = didMuscle || (!isPast && isMuscleScheduled && getMuscleState(ym, d) !== 'rest');
   var mMark = '';
   if (hasMuscle) {
     var mDoneN = muscleExtraN, mRestN = 0;   /* 臨時の筋トレ(💪+)も「済」として数える */
@@ -4630,7 +4630,9 @@ function getMuscleCycleSet() {
     streak = (L !== null && addDaysToDateStr(L, 1) === today) ? s : 0;
   }
   for (var n = 0; n < 150; n++) {
-    if (streak >= MUSCLE_CYCLE_STREAK) { streak = 0; }          /* 休みの日 */
+    var cp = parseDateStr(cursor);
+    if (getMuscleState(ymKey(cp.y, cp.m), cp.d) === 'rest') { set[cursor] = true; streak = 0; }   /* 🌙にした日 = その日が休み(取り消せるよう予定日には残す) */
+    else if (streak >= MUSCLE_CYCLE_STREAK) { streak = 0; }     /* 休みの日 */
     else { set[cursor] = true; streak++; }
     cursor = addDaysToDateStr(cursor, 1);
   }
@@ -4908,16 +4910,14 @@ function exerciseChipsFor(row, ym, ds) {
     var st = getFeelState(ym, row.d, i);
     var when = (future && getBookedTime(ym, row.d, i)) || slots[i] || '';
     if (st === 'done') out.push({ text: '🚴 ✓', cls: ' done' });
-    else if (!future) continue;   /* 過ぎた日は、行った・やったものだけ出す */
-    else if (st === 'rest') out.push({ text: '🚴 🌙', cls: ' off' });
+    else if (!future || st === 'rest') continue;   /* 過ぎた日は行ったものだけ。🌙(休み)にした枠は何も出さない */
     else out.push({ text: '🚴 ' + when, cls: '' });
   }
   var extra = getExtraCount(ym, row.d);
   if (extra > 0) out.push({ text: '🚴 ' + (n > 0 ? '+' + extra : (extra > 1 ? extra + '回' : '')) + '✓', cls: ' done' });
-  if (future && !out.length && (row.isFriday || row.isManual)) out.push({ text: '🚴 休館', cls: ' off' });
+  if (future && n === 0 && !out.length && (row.isFriday || row.isManual)) out.push({ text: '🚴 休館', cls: ' off' });
   if (didMuscleOn(ds)) out.push({ text: '💪 ' + loggedMusclePartsOf(ds) + '✓', cls: ' done' });
-  else if (future && getMuscleState(ym, row.d) === 'rest') out.push({ text: '💪 🌙', cls: ' off' });
-  else if (future) {
+  else if (future) {   /* 🌙(休み)にした日は割り当てが無いので何も出ない */
     var part = recommendMusclePart(ds);
     if (part) out.push({ text: '💪 ' + part, cls: '' });
   }
@@ -6024,7 +6024,7 @@ function scheduleSummaryFor(day) {
   var res = getFeelcycleCount(ds, shEntry, closure.indexOf(String(day.d)) >= 0);
   /* フィール: 行った日は✓、これからの日は予定。行かなかった過去の日は何も出さない */
   if (getFeelState(ym, day.d, 0) === 'done' || getExtraCount(ym, day.d) > 0) parts.push('🚴✓');
-  else if (res.count > 0 && ds >= todayDateStr()) parts.push('🚴' + feelSlotsLabel(res));
+  else if (res.count > 0 && ds >= todayDateStr() && getFeelState(ym, day.d, 0) !== 'rest') parts.push('🚴' + feelSlotsLabel(res));
   /* 筋トレ: やった日は実際の部位、これからの日は割り当てた部位か「休み」。やらなかった過去の日は何も出さない */
   if (didMuscleOn(ds)) parts.push('💪' + loggedMusclePartsOf(ds) + '✓');
   else if (ds >= todayDateStr()) {
@@ -6074,7 +6074,7 @@ function renderMusclePartPanel() {
   box.textContent = '';
   var info = getMusclePartLastInfo().sort(function (a, b) { return a.ts - b.ts || a.g - b.g; });
   var today = todayDateStr();
-  var isToday = !!getMuscleCycleSet()[today] && !didMuscleOn(today);
+  var isToday = !!recommendMusclePart(today);
   info.forEach(function (r, i) {
     if (i > 0 && !musclePartOpen) return;
     var gdef = MEX_GROUPS[r.g];
@@ -6109,11 +6109,11 @@ function recommendMusclePart(targetDs) {
     var last = getMusclePartLastInfo().map(function (r) { return r.ts; });   /* 記録なし = 0 = いちばん古い */
     var map = {};
     Object.keys(set).sort().forEach(function (ds) {
-      if (didMuscleOn(ds)) return;
+      var p = parseDateStr(ds);
+      if (didMuscleOn(ds) || getMuscleState(ymKey(p.y, p.m), p.d) === 'rest') return;
       var best = 0;
       for (var i = 1; i < 3; i++) if (last[i] < last[best]) best = i;
       map[ds] = MEX_GROUPS[best].label;
-      var p = parseDateStr(ds);
       last[best] = new Date(p.y, p.m - 1, p.d, 8).getTime();
     });
     musclePlanCache = { set: set, map: map };
