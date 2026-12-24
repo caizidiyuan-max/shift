@@ -454,6 +454,7 @@
   .share-cell.other .d { color: var(--ink-3); font-weight: 400; }
   .share-cell.today .d { background: var(--accent); color: var(--accent-ink); box-shadow: var(--glow-accent); }
   .share-tag { width: 94%; padding: 2px 0; border: 1px solid transparent; border-radius: var(--radius-s); font-size: 13px; font-weight: 700; line-height: 18px; text-align: center; white-space: nowrap; color: var(--primary-ink); }
+  .share-tag.two { padding: 0; font-size: 12px; line-height: 14px; }
   .sk-off { background: var(--ok); }
   .sk-early { background: var(--early); }
   .sk-late { background: var(--late); }
@@ -502,7 +503,7 @@
     .cell.today .num { width: 18px; }
     .cell-ex .when { display: none; }
     .rec-label { min-width: 60px; }
-    .share-cell { aspect-ratio: 1 / 1.45; padding-left: 1px; padding-right: 1px; }
+    .share-cell { aspect-ratio: 1 / 1.6; padding-left: 1px; padding-right: 1px; }
     .share-tag { width: 100%; font-size: 12px; }
     .share-actions .btn { padding: 0 4px; font-size: 14px; }
   }
@@ -7412,7 +7413,7 @@ function syncFeelcycleFromMail() {
    人に見せるための画面。休み・早番・遅番だけを大きく出し、画像かテキストで送れる。
    state.shifts を読むだけで、何も保存しない。
    ★ 人に見せる画面なので、メモ・時刻・スタンプ・運動・食事は出さない。
-     希休・有休は区別せず「休み」、健診は「日勤」にする(9時〜18時の勤務)。ほかの種類に当てはまらないシフト(応援・店舗名など)は、
+     希休・有休は区別せず「休み」、健診は「日勤 健診」と出す(9時〜18時の勤務)。ほかの種類に当てはまらないシフト(応援・店舗名など)は、
      名前を出さず全部「MT」にする(「その他」は使わない。ユーザー指定 2026-12-24) */
 /* hours は決まった勤務時間(ユーザー指定 2026-12-24)。変わったらここだけ直す。
    listed: 日にちを画面に並べる / copied: テキストのコピーに入れる
@@ -7427,9 +7428,10 @@ var SHARE_KINDS = [
 ];
 var shareCur = null;   /* 共有モードで見ている月 {y, m}。カレンダー本体の月とは別に動く */
 
+function isCheckupLabel(label) { return /^(健診|検診|健康診断)/.test(label); }
 function shareKindOf(label) {
   var id = isOffShiftLabel(label) ? 'off' : /^半(9|日|休)/.test(label) ? 'half' :
-    /^(健診|検診|健康診断)/.test(label) ? 'day' : '';   /* 書き方が「半日」などでも「半9」にそろえる(ユーザー指定) */
+    isCheckupLabel(label) ? 'day' : '';   /* 書き方が「半日」などでも「半9」にそろえる(ユーザー指定) */
   return SHARE_KINDS.filter(function (k) { return id ? k.id === id : k.name === label; })[0] || SHARE_KINDS[SHARE_KINDS.length - 1];   /* 最後 = MT */
 }
 /* 登録してある開始時刻が、その種類の決まった時間と違うか(時刻が無い・読めないときは false) */
@@ -7452,7 +7454,8 @@ function shareMonth(y, m) {
       if (sh) {
         cell.kind = shareKindOf(sh.label);
         if (shareTimeDiffers(cell.kind, sh.time)) out.odd.push(d + '日');
-        (out.days[cell.kind.id] = out.days[cell.kind.id] || []).push(d + '日(' + '月火水木金土日'.charAt(cell.col) + ')');
+        cell.sub = isCheckupLabel(sh.label) ? '健診' : '';   /* マスの2段目に出す補足 */
+        (out.days[cell.kind.id] = out.days[cell.kind.id] || []).push(d + '日(' + '月火水木金土日'.charAt(cell.col) + ')' + cell.sub);
       } else out.blank++;
     }
     out.cells.push(cell);
@@ -7478,7 +7481,7 @@ function renderShare() {
   put($('share-grid'), data.cells.map(function (c) {
     var cell = shareEl('div', 'share-cell' + (c.col === 5 ? ' sat' : c.col === 6 ? ' sun' : '') +
       (!c.inMonth ? ' other' : isNow && c.d === t.getDate() ? ' today' : ''));
-    return put(cell, [shareEl('div', 'd', c.d), c.kind && shareEl('div', 'share-tag sk-' + c.kind.id, c.kind.name)]);
+    return put(cell, [shareEl('div', 'd', c.d), c.kind && put(shareEl('div', 'share-tag sk-' + c.kind.id + (c.sub ? ' two' : '')), [c.kind.name, c.sub && shareEl('div', '', c.sub)])]);
   }));
   var lines = data.kinds.filter(function (k) { return k.listed; }).map(function (k) {
     var days = data.days[k.id];
@@ -7541,8 +7544,10 @@ function drawShareImage(y, m) {
     text(cell.d, cx + CW / 2, cy + 52, 40, cell.inMonth ? 700 : 400,
       !cell.inMonth ? '--ink-3' : cell.col === 5 ? '--sat' : cell.col === 6 ? '--sun' : '--ink', 'center');
     if (!cell.kind) return;
-    box(cx + 8, cy + 76, CW - 16, 60, 8, cell.kind.color, plain(cell.kind));
-    text(cell.kind.name, cx + CW / 2, cy + 119, 38, 700, plain(cell.kind) ? '--ink-2' : '--primary-ink', 'center');
+    var ink = plain(cell.kind) ? '--ink-2' : '--primary-ink', mid = cx + CW / 2;
+    box(cx + 8, cy + (cell.sub ? 64 : 76), CW - 16, cell.sub ? 84 : 60, 8, cell.kind.color, plain(cell.kind));
+    text(cell.kind.name, mid, cy + (cell.sub ? 101 : 119), cell.sub ? 34 : 38, 700, ink, 'center');
+    if (cell.sub) text(cell.sub, mid, cy + 138, 34, 700, ink, 'center');
   });
   return c;
 }
