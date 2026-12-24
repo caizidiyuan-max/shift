@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-13 -->
+<!-- shift-calendar build 2026-12-24-14 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -24,6 +24,7 @@
     --accent: #FF2E88;  --accent-ink: #FFFFFF;
     --sat: #00C2D1; --sun: #FF2E88;
     --danger: #FF5C5C; --warn: #E8A0C8; --ok: #3DDC97;
+    --early: #FFB84D; --late: #7C8CF8; --half: #F2E6A2;   /* 共有モードの早番・遅番・半9(休みは --ok) */
     --warn-soft: #1A0F1E; --danger-soft: rgba(255,92,92,.12); --ok-soft: rgba(61,220,151,.12);
     --backdrop: rgba(0,0,0,.65);
     --radius-s: 4px; --radius-m: 6px; --radius-l: 8px; --radius-sheet: 12px; --radius-full: 999px;
@@ -151,7 +152,7 @@
   .chip-hint { padding: 12px 0; font-size: 12px; color: var(--ink-2); }
 
   /* ===== 下部メニュー ===== */
-  nav { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  nav { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
   nav button { min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: none; font-size: 12px; line-height: 1.2; white-space: nowrap; }
   nav button:active { background: var(--surface-2); }
   nav .ic { width: 20px; height: 20px; }
@@ -430,6 +431,40 @@
   #save-warn .ic { color: var(--danger); }
   #save-warn button { display: block; margin: 8px 0 0 auto; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); font-weight: 600; }
 
+  /* ===== 共有モード(人に見せる・画像で送る画面)===== */
+  #share-view { position: fixed; inset: 0; z-index: 12; display: none; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); }
+  #share-view.open { display: block; }
+  .share-in { display: flex; flex-direction: column; min-height: 100%; max-width: 480px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 16px); }
+  .share-mode { padding-left: 4px; font-size: 12px; color: var(--ink-3); }
+  .share-head { display: flex; align-items: center; }
+  .share-head .ym { flex: 1 1 auto; display: flex; align-items: baseline; gap: 8px; padding-left: 4px; white-space: nowrap; }
+  .share-head h2 { font-size: 28px; line-height: 1.2; letter-spacing: .02em; text-shadow: var(--glow-text); }
+  .share-head .y { font-size: 14px; color: var(--ink-2); }
+  .share-head .close-x { margin-left: 8px; }
+  .share-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; min-height: 24px; margin: 12px 4px 4px; }
+  .share-legend span { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+  .share-legend small { font-size: 12px; font-weight: 400; color: var(--ink-2); }
+  .share-legend i { flex: 0 0 auto; width: 14px; height: 14px; border-radius: var(--radius-s); }
+  #share-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--line); }
+  .share-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; aspect-ratio: 1 / 1.25; padding: 5px 2px 2px; background: var(--surface); }
+  .share-cell.other { background: var(--bg); color: var(--ink-3); }
+  .share-cell .d { min-width: 26px; padding: 0 4px; border-radius: var(--radius-full); font-size: 15px; font-weight: 700; line-height: 22px; text-align: center; }
+  .share-cell.sat .d { color: var(--sat); }
+  .share-cell.sun .d { color: var(--sun); }
+  .share-cell.other .d { color: var(--ink-3); font-weight: 400; }
+  .share-cell.today .d { background: var(--accent); color: var(--accent-ink); box-shadow: var(--glow-accent); }
+  .share-tag { width: 94%; padding: 2px 0; border: 1px solid transparent; border-radius: var(--radius-s); font-size: 13px; font-weight: 700; line-height: 18px; text-align: center; white-space: nowrap; color: var(--primary-ink); }
+  .sk-off { background: var(--ok); }
+  .sk-early { background: var(--early); }
+  .sk-late { background: var(--late); }
+  .sk-half { background: var(--half); }
+  .sk-day, .sk-other { background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); }
+  .share-sum { padding: 16px 4px 0; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
+  .share-sum div { display: flex; gap: 12px; margin-bottom: 4px; }
+  .share-sum div span span { display: inline-block; }   /* 「16日(水)」の途中で改行しない */
+  .share-sum b { flex: 0 0 auto; color: var(--ink); }
+  .share-actions { margin-top: auto; padding-top: 8px; }
+
   /* ===== 幅の狭い端末 ===== */
   @media (max-width: 360px) {
     main { padding-left: 8px; padding-right: 8px; }
@@ -438,6 +473,9 @@
     .cell.today .num { width: 18px; }
     .cell-ex .when { display: none; }
     .rec-label { min-width: 60px; }
+    .share-cell { aspect-ratio: 1 / 1.45; padding-left: 1px; padding-right: 1px; }
+    .share-tag { width: 100%; font-size: 12px; }
+    .share-actions .btn { padding: 0 4px; font-size: 14px; }
   }
   /* ===== パソコン: 左にカレンダー、右に選択日の詳細 ===== */
   @media (min-width: 860px) {
@@ -485,6 +523,7 @@
   <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
   <symbol id="i-scan-search" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></symbol>
   <symbol id="i-square-pen" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></symbol>
   <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></symbol>
@@ -546,11 +585,36 @@
   <button id="nav-import"><svg class="ic" aria-hidden="true"><use href="#i-cloud-download"/></svg>取り込み</button>
   <button id="nav-exercise"><svg class="ic" aria-hidden="true"><use href="#i-dumbbell"/></svg>運動</button>
   <button id="nav-diet"><svg class="ic" aria-hidden="true"><use href="#i-utensils"/></svg>食事</button>
+  <button id="nav-share"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg>共有</button>
   <button id="nav-settings"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>設定</button>
 </nav>
 </div>
 
 <!-- ===== AI取り込みシート ===== -->
+<!-- 共有モード(2026-12-24)。休み・早番・遅番だけを見せる画面。中身は renderShare -->
+<div id="share-view" role="dialog" aria-label="共有モード">
+  <div class="share-in">
+    <div class="share-mode">共有モード</div>
+    <div class="share-head">
+      <div class="ym"><h2 id="share-m"></h2><span class="y" id="share-y"></span></div>
+      <button class="icon-btn" id="share-prev" aria-label="前の月"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
+      <button class="icon-btn" id="share-next" aria-label="次の月"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+      <button class="icon-btn close-x" id="share-close" aria-label="共有モードを閉じる"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="share-legend" id="share-legend"></div>
+    <div class="weekdays">
+      <div>月</div><div>火</div><div>水</div><div>木</div><div>金</div>
+      <div class="sat">土</div><div class="sun">日</div>
+    </div>
+    <div class="cal-card"><div id="share-grid"></div></div>
+    <div class="share-sum" id="share-sum"></div>
+    <div class="share-actions">
+      <button class="btn" id="share-image"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg>画像にして送る</button>
+      <button class="btn sub" id="share-copy"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>休み・早番・遅番をテキストでコピー</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet-back" data-close="import"></div>
 <div class="sheet" id="sheet-import">
   <div class="sheet-head">
@@ -812,7 +876,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-13';
+var APP_BUILD = '2026-12-24-14';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -7314,6 +7378,189 @@ function syncFeelcycleFromMail() {
     })
     .catch(function () { /* 読めなくても何もしない(オフライン・ファイル未作成) */ });
 }
+
+/* ================= 共有モード(2026-12-24) =================
+   人に見せるための画面。休み・早番・遅番だけを大きく出し、画像かテキストで送れる。
+   state.shifts を読むだけで、何も保存しない。
+   ★ 人に見せる画面なので、メモ・時刻・スタンプ・運動・食事は出さない。
+     希休・有休は区別せず「休み」、健診・MT・店舗名などは名前を出さず「その他」にする */
+/* hours は決まった勤務時間(ユーザー指定 2026-12-24)。変わったらここだけ直す。
+   listed: 日にちを画面に並べる / copied: テキストのコピーに入れる */
+var SHARE_KINDS = [
+  { id: 'off', name: '休み', color: '--ok', listed: true, copied: true },
+  { id: 'early', name: '早番', color: '--early', hours: '8:30–17:30', listed: true, copied: true },
+  { id: 'late', name: '遅番', color: '--late', hours: '9:30–18:30', note: '30分〜2時間残業の可能性あり', listed: true, copied: true },
+  { id: 'half', name: '半9', color: '--half', hours: '9:00–13:00', listed: true, copied: true },
+  { id: 'day', name: '日勤', color: '--surface-2', hours: '9:00–18:00', copied: true },
+  { id: 'other', name: 'その他', color: '--surface-2' }
+];
+var shareCur = null;   /* 共有モードで見ている月 {y, m}。カレンダー本体の月とは別に動く */
+
+function shareKindOf(label) {
+  var id = isOffShiftLabel(label) ? 'off' : /^半(9|日|休)/.test(label) ? 'half' : '';   /* 書き方が「半日」などでも「半9」にそろえる(ユーザー指定) */
+  return SHARE_KINDS.filter(function (k) { return id ? k.id === id : k.name === label; })[0] || SHARE_KINDS[SHARE_KINDS.length - 1];
+}
+/* 登録してある開始時刻が、その種類の決まった時間と違うか(時刻が無い・読めないときは false) */
+function shareTimeDiffers(kind, time) {
+  var t = /(\d{1,2})[::](\d{2})/.exec(time || '');
+  return !!(t && kind.hours && kind.hours.split('–')[0] !== Number(t[1]) + ':' + t[2]);
+}
+/* その月のマスの並びと、種類ごとの日にち。画面・画像・テキストの3つとも、これだけを見て作る */
+function shareMonth(y, m) {
+  var offset = (new Date(y, m - 1, 1).getDay() + 6) % 7, dim = daysInMonth(y, m);
+  var prevDim = new Date(y, m - 1, 0).getDate();
+  var mo = state.shifts[ymKey(y, m)] || {};
+  var out = { cells: [], days: {}, blank: 0, odd: [], kinds: [] };
+  for (var i = 0; i < Math.ceil((offset + dim) / 7) * 7; i++) {
+    var d = i - offset + 1, cell = { d: d, col: i % 7, inMonth: d >= 1 && d <= dim, kind: null };
+    if (d < 1) cell.d = prevDim + d;
+    else if (d > dim) cell.d = d - dim;
+    else {
+      var sh = normShift(mo[String(d)]);
+      if (sh) {
+        cell.kind = shareKindOf(sh.label);
+        if (shareTimeDiffers(cell.kind, sh.time)) out.odd.push(d + '日');
+        (out.days[cell.kind.id] = out.days[cell.kind.id] || []).push(d + '日(' + '月火水木金土日'.charAt(cell.col) + ')');
+      } else out.blank++;
+    }
+    out.cells.push(cell);
+  }
+  out.kinds = SHARE_KINDS.filter(function (k) { return out.days[k.id]; });
+  return out;
+}
+function shareEl(tag, cls, text) {
+  var el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+function renderShare() {
+  var data = shareMonth(shareCur.y, shareCur.m), t = new Date();
+  var isNow = t.getFullYear() === shareCur.y && t.getMonth() + 1 === shareCur.m;
+  $('share-m').textContent = shareCur.m + '月';
+  $('share-y').textContent = shareCur.y + '年';
+  put($('share-legend'), data.kinds.map(function (k) {
+    var s = shareEl('span');
+    return put(s, [shareEl('i', 'sk-' + k.id), put(shareEl('b'), [k.name + (k.hours ? ' ' + k.hours : ''), k.note && shareEl('small', '', '(' + k.note + ')')])]);
+  }));
+  put($('share-grid'), data.cells.map(function (c) {
+    var cell = shareEl('div', 'share-cell' + (c.col === 5 ? ' sat' : c.col === 6 ? ' sun' : '') +
+      (!c.inMonth ? ' other' : isNow && c.d === t.getDate() ? ' today' : ''));
+    return put(cell, [shareEl('div', 'd', c.d), c.kind && shareEl('div', 'share-tag sk-' + c.kind.id, c.kind.name)]);
+  }));
+  var lines = data.kinds.filter(function (k) { return k.listed; }).map(function (k) {
+    var days = data.days[k.id];
+    return put(shareEl('div'), [shareEl('b', '', k.name), put(shareEl('span'), days.map(function (d, i) {
+      return shareEl('span', '', d + (i < days.length - 1 ? '・' : ''));
+    }))]);
+  });
+  if (!data.kinds.length) lines.push('この月のシフトはまだ入っていません。');
+  else if (data.blank) lines.push(shareEl('p', '', 'シフトが入っていない日が' + data.blank + '日あります(空欄のまま送られます)。'));
+  if (data.odd.length) lines.push(shareEl('p', '', '登録した開始時刻が、上の時間と違う日があります: ' + data.odd.join('・')));
+  put($('share-sum'), lines);
+  $('share-image').disabled = !data.kinds.length;
+  $('share-copy').disabled = !data.kinds.some(function (k) { return k.copied; });
+}
+
+/* 送る画像(PNG)を描く。横1080px。今日のしるしは、後から見る人には意味がないので描かない */
+function drawShareImage(y, m) {
+  var data = shareMonth(y, m), css = getComputedStyle(document.documentElement);
+  function color(name) { return css.getPropertyValue(name).trim(); }
+  var notes = data.kinds.filter(function (k) { return k.note; });
+  var legendRows = Math.ceil(data.kinds.length / 2);
+  var W = 1080, GX = 48, GY = 210 + legendRows * 60 + notes.length * 50, CW = (W - GX * 2) / 7, CH = 156;
+  var c = document.createElement('canvas');
+  c.width = W; c.height = GY + CH * (data.cells.length / 7) + 48;
+  var x = c.getContext('2d');
+  function text(str, px, py, size, weight, col, align) {
+    x.font = weight + ' ' + size + 'px ' + getComputedStyle(document.body).fontFamily;
+    x.fillStyle = color(col); x.textAlign = align || 'left';
+    x.fillText(str, px, py);
+    return x.measureText(str).width;
+  }
+  function box(px, py, w, h, r, fill, line) {
+    x.beginPath();
+    x.moveTo(px + r, py);
+    x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r);
+    x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r);
+    x.closePath();
+    x.fillStyle = color(fill); x.fill();
+    if (line) { x.strokeStyle = color('--line'); x.lineWidth = 2; x.stroke(); }
+  }
+  function plain(k) { return k.id === 'day' || k.id === 'other'; }
+  x.fillStyle = color('--bg'); x.fillRect(0, 0, W, c.height);
+  var w = text(m + '月', GX, 112, 76, 700, '--ink');
+  text(y + '年', GX + w + 24, 112, 38, 400, '--ink-2');
+  data.kinds.forEach(function (k, i) {   /* 2列に並べる */
+    var lx = GX + (i % 2) * 500, ly = 150 + Math.floor(i / 2) * 60;
+    box(lx, ly, 36, 36, 8, k.color, plain(k));
+    text(k.name + (k.hours ? ' ' + k.hours : ''), lx + 50, ly + 31, 36, 600, '--ink');
+  });
+  notes.forEach(function (k, i) {
+    text('※ ' + k.name + 'は' + k.note, GX, 150 + legendRows * 60 + 28 + i * 50, 32, 400, '--ink-2');
+  });
+  '月火水木金土日'.split('').forEach(function (d, i) {
+    text(d, GX + CW * (i + 0.5), GY - 18, 32, 600, i === 5 ? '--sat' : i === 6 ? '--sun' : '--ink-2', 'center');
+  });
+  data.cells.forEach(function (cell, i) {
+    var cx = GX + cell.col * CW, cy = GY + Math.floor(i / 7) * CH;
+    x.fillStyle = color(cell.inMonth ? '--surface' : '--bg'); x.fillRect(cx, cy, CW, CH);
+    x.strokeStyle = color('--line'); x.lineWidth = 2; x.strokeRect(cx, cy, CW, CH);
+    text(cell.d, cx + CW / 2, cy + 52, 40, cell.inMonth ? 700 : 400,
+      !cell.inMonth ? '--ink-3' : cell.col === 5 ? '--sat' : cell.col === 6 ? '--sun' : '--ink', 'center');
+    if (!cell.kind) return;
+    box(cx + 8, cy + 76, CW - 16, 60, 8, cell.kind.color, plain(cell.kind));
+    text(cell.kind.name, cx + CW / 2, cy + 119, 38, 700, plain(cell.kind) ? '--ink-2' : '--primary-ink', 'center');
+  });
+  return c;
+}
+function saveShareFile(file) {
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+  toast('画像を保存しました');
+}
+
+function moveShareMonth(step) {
+  var d = new Date(shareCur.y, shareCur.m - 1 + step, 1);
+  shareCur = { y: d.getFullYear(), m: d.getMonth() + 1 };
+  renderShare();
+}
+$('nav-share').addEventListener('click', function () {
+  shareCur = { y: cur.y, m: cur.m };
+  renderShare();
+  $('share-view').classList.add('open');
+  $('share-view').scrollTop = 0;
+});
+$('share-close').addEventListener('click', function () { $('share-view').classList.remove('open'); });
+$('share-prev').addEventListener('click', function () { moveShareMonth(-1); });
+$('share-next').addEventListener('click', function () { moveShareMonth(1); });
+$('share-copy').addEventListener('click', function () {
+  var data = shareMonth(shareCur.y, shareCur.m);
+  copyText(shareCur.m + '月のシフト\n' + data.kinds.filter(function (k) { return k.copied; }).map(function (k) {
+    return k.name + ': ' + data.days[k.id].join('・');
+  }).join('\n'), 'コピーしました。LINEなどに貼ってください');
+});
+$('share-image').addEventListener('click', function () {
+  var btn = $('share-image'), name = 'shift-' + ymKey(shareCur.y, shareCur.m) + '.png';
+  btn.disabled = true;   /* 二度押しで共有の画面が重ならないように */
+  function done() { btn.disabled = false; }
+  try {
+    drawShareImage(shareCur.y, shareCur.m).toBlob(function (blob) {
+      if (!blob) { done(); toast('画像を作れませんでした'); return; }
+      var file = new File([blob], name, { type: 'image/png' });
+      if (!(navigator.canShare && navigator.canShare({ files: [file] }))) { saveShareFile(file); done(); return; }
+      navigator.share({ files: [file] }).then(done, function (e) {
+        done();
+        if (!e || e.name !== 'AbortError') saveShareFile(file);   /* AbortError = 自分でやめただけ */
+      });
+    }, 'image/png');
+  } catch (e) { done(); toast('画像を作れませんでした'); }
+});
 
 /* ================= ヘッダーの宇宙船(飾り。2026-12-24) =================
    一定の速さで進み、ヘッダーの端で跳ね返る。跳ね返るたびに向きを少しだけ揺らす。
