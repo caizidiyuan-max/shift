@@ -458,6 +458,7 @@
   .sk-early { background: var(--early); }
   .sk-late { background: var(--late); }
   .sk-half { background: var(--half); }
+  .sk-mt { background: var(--warn); }
   .sk-day, .sk-other { background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); }
   .share-sum { padding: 16px 4px 0; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
   .share-sum div { display: flex; gap: 12px; margin-bottom: 4px; }
@@ -7411,15 +7412,18 @@ function syncFeelcycleFromMail() {
    人に見せるための画面。休み・早番・遅番だけを大きく出し、画像かテキストで送れる。
    state.shifts を読むだけで、何も保存しない。
    ★ 人に見せる画面なので、メモ・時刻・スタンプ・運動・食事は出さない。
-     希休・有休は区別せず「休み」、健診・MT・店舗名などは名前を出さず「その他」にする */
+     希休・有休は区別せず「休み」、健診・応援・店舗名などは名前を出さず「その他」にする
+     (「その他」はマスにだけ出し、凡例には載せない。ユーザー指定 2026-12-24) */
 /* hours は決まった勤務時間(ユーザー指定 2026-12-24)。変わったらここだけ直す。
-   listed: 日にちを画面に並べる / copied: テキストのコピーに入れる */
+   listed: 日にちを画面に並べる / copied: テキストのコピーに入れる
+   ownTime: 登録してある時刻は会議の時刻で、勤務の開始ではない(時間が違うお知らせの対象にしない) */
 var SHARE_KINDS = [
   { id: 'off', name: '休み', color: '--ok', listed: true, copied: true },
   { id: 'early', name: '早番', color: '--early', hours: '8:30–17:30', listed: true, copied: true },
   { id: 'late', name: '遅番', color: '--late', hours: '9:30–18:30', note: '30分〜2時間残業の可能性あり', listed: true, copied: true },
   { id: 'half', name: '半9', color: '--half', hours: '9:00–13:00', listed: true, copied: true },
   { id: 'day', name: '日勤', color: '--surface-2', hours: '9:00–18:00', copied: true },
+  { id: 'mt', name: 'MT', color: '--warn', hours: '8:30–17:30', ownTime: true, listed: true, copied: true },
   { id: 'other', name: 'その他', color: '--surface-2' }
 ];
 var shareCur = null;   /* 共有モードで見ている月 {y, m}。カレンダー本体の月とは別に動く */
@@ -7431,7 +7435,7 @@ function shareKindOf(label) {
 /* 登録してある開始時刻が、その種類の決まった時間と違うか(時刻が無い・読めないときは false) */
 function shareTimeDiffers(kind, time) {
   var t = /(\d{1,2})[::](\d{2})/.exec(time || '');
-  return !!(t && kind.hours && kind.hours.split('–')[0] !== Number(t[1]) + ':' + t[2]);
+  return !!(t && kind.hours && !kind.ownTime && kind.hours.split('–')[0] !== Number(t[1]) + ':' + t[2]);
 }
 /* その月のマスの並びと、種類ごとの日にち。画面・画像・テキストの3つとも、これだけを見て作る */
 function shareMonth(y, m) {
@@ -7456,6 +7460,9 @@ function shareMonth(y, m) {
   out.kinds = SHARE_KINDS.filter(function (k) { return out.days[k.id]; });
   return out;
 }
+/* 凡例に載せる種類(その他は載せない) */
+function shareLegend(data) { return data.kinds.filter(function (k) { return k.id !== 'other'; }); }
+
 function shareEl(tag, cls, text) {
   var el = document.createElement(tag);
   if (cls) el.className = cls;
@@ -7467,7 +7474,7 @@ function renderShare() {
   var isNow = t.getFullYear() === shareCur.y && t.getMonth() + 1 === shareCur.m;
   $('share-m').textContent = shareCur.m + '月';
   $('share-y').textContent = shareCur.y + '年';
-  put($('share-legend'), data.kinds.map(function (k) {
+  put($('share-legend'), shareLegend(data).map(function (k) {
     var s = shareEl('span');
     return put(s, [shareEl('i', 'sk-' + k.id), put(shareEl('b'), [k.name + (k.hours ? ' ' + k.hours : ''), k.note && shareEl('small', '', '(' + k.note + ')')])]);
   }));
@@ -7495,7 +7502,7 @@ function drawShareImage(y, m) {
   var data = shareMonth(y, m), css = getComputedStyle(document.documentElement);
   function color(name) { return css.getPropertyValue(name).trim(); }
   var notes = data.kinds.filter(function (k) { return k.note; });
-  var legendRows = Math.ceil(data.kinds.length / 2);
+  var legendRows = Math.ceil(shareLegend(data).length / 2);
   var W = 1080, GX = 48, GY = 210 + legendRows * 60 + notes.length * 50, CW = (W - GX * 2) / 7, CH = 156;
   var c = document.createElement('canvas');
   c.width = W; c.height = GY + CH * (data.cells.length / 7) + 48;
@@ -7519,7 +7526,7 @@ function drawShareImage(y, m) {
   x.fillStyle = color('--bg'); x.fillRect(0, 0, W, c.height);
   var w = text(m + '月', GX, 112, 76, 700, '--ink');
   text(y + '年', GX + w + 24, 112, 38, 400, '--ink-2');
-  data.kinds.forEach(function (k, i) {   /* 2列に並べる */
+  shareLegend(data).forEach(function (k, i) {   /* 2列に並べる */
     var lx = GX + (i % 2) * 500, ly = 150 + Math.floor(i / 2) * 60;
     box(lx, ly, 36, 36, 8, k.color, plain(k));
     text(k.name + (k.hours ? ' ' + k.hours : ''), lx + 50, ly + 31, 36, 600, '--ink');
