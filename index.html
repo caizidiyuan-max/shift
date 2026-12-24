@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-19 -->
+<!-- shift-calendar build 2026-12-24-20 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -1016,7 +1016,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-19';
+var APP_BUILD = '2026-12-24-20';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -1024,11 +1024,11 @@ var STORE_KEY = 'shift-calendar-v1';
    id は内部管理用で編集不可。name・part は設定画面から編集できる */
 var DEFAULT_MUSCLE_EXERCISES = [
   { id: 'bulgarian',    name: 'ブルガリアンスクワット', part: '脚(お尻・もも)' },
-  { id: 'soto_momo',    name: '外もも',                 part: '脚(アウター)' },
   { id: 'uchi_momo',    name: 'うちもも',               part: '脚(インナー)' },
   { id: 'db_fly_upper', name: 'ダンベルフライ(上胸)',   part: '胸(上部)' },
   { id: 'squat',        name: 'スクワット',             part: '脚' },
   { id: 'leg_press',    name: 'レッグプレス',           part: '脚', hidden: true },   /* 2026-12-23: 一覧から外す(記録は残すため削除でなく非表示) */
+  { id: 'soto_momo',    name: '外もも',                 part: '脚(アウター)' },   /* 2026-12-24: 脚の一番下へ */
   /* 2026-11-26 追加(3種目)。保存済みの端末には migrateAddMuscleEx202611() が足す */
   { id: 'incline_db_bench', name: '30°インクライン',           part: '胸(上部)' },   /* 2026-12-23: 旧名「インクラインベンチダンベル」。ダンベルフライと見分けやすくした */
   { id: 'bench_press',      name: 'ベンチプレス',               part: '胸' },          /* 2026-12-23: 胸の中で一番下へ */
@@ -1328,6 +1328,8 @@ function sanitizeMigrations(src) {
   if (src.hideLegPress202612 === true) out.hideLegPress202612 = true;
   /* 2026-12-23: インクラインの名前変更とベンチプレスの並び替え済みの印 */
   if (src.chestTweak202612 === true) out.chestTweak202612 = true;
+  /* 2026-12-24: 外ももを脚の一番下へ動かし済みの印 */
+  if (src.outerThigh202612 === true) out.outerThigh202612 = true;
   /* 2026-12-24: 食品2つ(かぼちゃ・大根)を足し済みの印 */
   if (src.foods202612 === true) out.foods202612 = true;
   /* 2026-12-24: 食品の並びを手動にする前に、それまでの見た目(★が先)へそろえ済みの印 */
@@ -1734,6 +1736,35 @@ function migrateHideLegPress202612(quiet) {
   return false;
 }
 
+/* 2026-12-24: 外ももを脚の種目の一番下(下の段)へ動かす。並びだけで、記録は変えない。1回だけ実行 */
+function migrateOuterThigh202612(quiet) {
+  if (stateLoadFailed) return true;
+  if (!state.migrations || typeof state.migrations !== 'object'
+      || Array.isArray(state.migrations)) state.migrations = {};
+  if (state.migrations.outerThigh202612 === true) return true;
+  var list = state.exercise && state.exercise.muscleExercises, oldList = null;
+  if (Array.isArray(list)) {
+    var from = -1, last = -1;
+    list.forEach(function (e, i) {
+      if (!e) return;
+      if (e.id === 'soto_momo') from = i;
+      if (/^[脚足]/.test(e.part || '')) last = i;
+    });
+    if (from >= 0 && last > from) {
+      oldList = list.slice();
+      list.splice(last, 0, list.splice(from, 1)[0]);
+    }
+  }
+  state.migrations.outerThigh202612 = true;
+  if (saveStateChecked()) return true;
+  state.migrations.outerThigh202612 = false;
+  if (oldList) state.exercise.muscleExercises = oldList;   /* 保存できなかったときは次に開いたとき入れ直す */
+  if (quiet !== true) {
+    showSaveWarning('この端末に保存できませんでした。空き容量やプライベートモードを確認してください(次に開いたとき入れ直します)');
+  }
+  return false;
+}
+
 /* 2026-12-23: 「インクラインベンチダンベル」を「30°インクライン」に変え(本人が名前を直していない場合だけ)、
    ベンチプレスを胸の種目の一番下へ動かす。1回だけ実行 */
 function migrateChestTweak202612(quiet) {
@@ -1820,6 +1851,7 @@ migrateMuscleToFriday();
 migrateFeelToU34();
 migrateAddMuscleEx202611();
 migrateHideLegPress202612();
+migrateOuterThigh202612();
 migrateChestTweak202612();
 migrateAddFoods202612();
 migrateFoodOrder202612();
@@ -7866,6 +7898,7 @@ $('backup-restore').addEventListener('click', function () {
   if (migrateFeelToU34(true) === false) restoreSaved = false;
   if (migrateAddMuscleEx202611(true) === false) restoreSaved = false;
   if (migrateHideLegPress202612(true) === false) restoreSaved = false;
+  if (migrateOuterThigh202612(true) === false) restoreSaved = false;
   if (migrateChestTweak202612(true) === false) restoreSaved = false;
   if (migrateAddFoods202612(true) === false) restoreSaved = false;
   if (migrateFoodOrder202612(true) === false) restoreSaved = false;
@@ -7908,6 +7941,7 @@ $('reset-go').addEventListener('click', function () {
   if (migrateFeelToU34(true) === false) resetSaved = false;
   if (migrateAddMuscleEx202611(true) === false) resetSaved = false;
   if (migrateHideLegPress202612(true) === false) resetSaved = false;
+  if (migrateOuterThigh202612(true) === false) resetSaved = false;
   if (migrateChestTweak202612(true) === false) resetSaved = false;
   if (migrateAddFoods202612(true) === false) resetSaved = false;
   if (migrateFoodOrder202612(true) === false) resetSaved = false;
