@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-18 -->
+<!-- shift-calendar build 2026-12-24-19 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -112,6 +112,13 @@
   /* 今日 = 数字の丸 / 選択中 = 地色と内側の枠。形が違うので色が分からなくても区別できる */
   .cell.today .num { width: 20px; height: 20px; line-height: 20px; margin-bottom: -2px; border-radius: var(--radius-full); background: var(--accent); color: var(--accent-ink); font-weight: 700; box-shadow: var(--glow-accent); }
   .cell.selected { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--primary), inset var(--glow-primary); }
+  /* 終わった日を斜線にする(右上のボタンでオンオフ)。共有モードの過ぎた日と同じ見た目。
+     中身は隠すだけなので、オフにすれば元どおり。タップすれば下の詳細で見られる */
+  #grid.slash-past .cell.past { background: linear-gradient(to bottom right, transparent calc(50% - 1px), var(--line) calc(50% - 1px), var(--line) calc(50% + 1px), transparent calc(50% + 1px)), var(--bg); }
+  #grid.slash-past .cell.past .num { color: var(--ink-3); opacity: .6; }
+  #grid.slash-past .cell.past > :not(.num) { display: none; }
+  #past-toggle { color: var(--ink-3); }
+  #past-toggle[aria-pressed=true] { color: var(--primary); }
   .cell-item { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; font-size: 11.5px; line-height: 14px; white-space: nowrap; color: var(--ink-2); }
   .cell-item.shift { color: var(--ink); font-weight: 600; }
   .cell-item .t { min-width: 0; overflow: hidden; }
@@ -415,6 +422,9 @@
   .range-btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); font-size: 14px; }
   .range-btn.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); font-weight: 600; }
   #diet-graph { display: block; width: 100%; }
+  .weight-show { display: flex; align-items: baseline; justify-content: space-between; font-size: 14px; }
+  .weight-show b { font-size: 24px; line-height: 1.3; }
+  #diet-weight-date { width: 100%; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface-2); color: var(--ink); font-size: 16px; -webkit-appearance: none; appearance: none; }
   /* 最後に体重を測った日 */
   .last-weighed { margin: 12px 4px 0; font-size: 14px; color: var(--ink-2); }
   .last-weighed b { font-size: 20px; color: var(--ink); }
@@ -542,6 +552,12 @@
 
   /* ===== 幅の狭い端末 ===== */
   @media (max-width: 360px) {
+    header { gap: 0; padding-left: 10px; padding-right: 8px; }
+    header .ym { gap: 4px; }
+    header .m { font-size: 24px; }
+    header .y { font-size: 12px; }
+    header .icon-btn { width: 40px; }
+    .today-btn { padding: 0 10px; margin-left: 2px; white-space: nowrap; }
     main { padding-left: 8px; padding-right: 8px; }
     .cell { padding: 2px 2px 1px; }
     #grid { grid-auto-rows: minmax(70px, 1fr); }
@@ -583,6 +599,7 @@
   <symbol id="i-bike" viewBox="0 0 24 24"><path d="M12 17.5v-2.672a2 2 0 0 0-.586-1.414l-2.006-2.006a.5.5 0 0 1 .053-.754l3.116-2.337a.5.5 0 0 1 .716.123l1.113 1.67a2 2 0 0 0 1.664.89H17"/><circle cx="16" cy="5" r="1" fill="currentColor"/><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-slash-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M4 20 20 4"/></symbol>
   <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
   <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
   <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
@@ -620,6 +637,7 @@
   <div class="ym"><h1 class="m" id="ym-m">7月</h1><span class="y" id="ym-y">2026年</span></div>
   <button class="icon-btn" id="prev" aria-label="前の月"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
   <button class="icon-btn" id="next" aria-label="次の月"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+  <button class="icon-btn" id="past-toggle" aria-label="終わった日を斜線にする" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-slash-square"/></svg></button>
   <button class="today-btn" id="today-btn">今日</button>
 </header>
 
@@ -770,11 +788,7 @@
     <div class="hint" id="diet-energy"></div>
 
     <div class="card">
-      <label class="field-label" for="diet-weight">体重(kg)</label>
-      <div class="weight-row">
-        <input type="number" id="diet-weight" step="0.1" min="20" max="300" inputmode="decimal">
-        <button class="btn small" id="diet-weight-save">記録</button>
-      </div>
+      <div class="weight-show"><span>体重</span><b id="diet-weight-now"></b></div>
       <div class="hint" id="diet-weight-prev" style="margin:0;"></div>
     </div>
 
@@ -806,6 +820,17 @@
       <textarea id="body-in" aria-label="AIの返事" placeholder="AI の返事をまるごと貼り付けてOK"></textarea>
       <button class="btn sub" id="body-go"><svg class="ic" aria-hidden="true"><use href="#i-scan-search"/></svg>取り込み</button>
       <div class="result-box" id="body-result"></div>
+    </div>
+    <div class="step">手で体重を入れる</div>
+    <div class="card">
+      <label class="field-label" for="diet-weight-date">測った日</label>
+      <input type="date" id="diet-weight-date" min="2000-01-01">
+      <label class="field-label" for="diet-weight" style="margin-top:12px;">体重(kg)</label>
+      <div class="weight-row">
+        <input type="number" id="diet-weight" step="0.1" min="20" max="300" inputmode="decimal">
+        <button class="btn small" id="diet-weight-save">記録</button>
+      </div>
+      <div class="hint" id="diet-weight-note" style="margin:0;"></div>
     </div>
     <div class="step">体組成の記録</div>
     <div class="card">
@@ -991,7 +1016,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-18';
+var APP_BUILD = '2026-12-24-19';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -1199,7 +1224,8 @@ function defaultState() {
     shifts: {},
     stamps: {},
     stampDefs: DEFAULT_STAMPS.map(function (s) { return { label: s.label, icon: s.icon }; }),
-    settings: { userName: '' },
+    /* slashPast = 終わった日を斜線にするか(2026-12-24)。最初はオン */
+    settings: { userName: '', slashPast: true },
     /* notes = 自分で書くメモ(2026-07-28 追加)。月→日→文字列。
        AI取り込みで入る shifts[日].memo(シフト表の補足)とは別物 */
     notes: {},
@@ -1274,6 +1300,7 @@ function loadState() {
     if (d.settings && typeof d.settings === 'object' && typeof d.settings.userName === 'string') {
       s.settings.userName = d.settings.userName;
     }
+    if (d.settings && d.settings.slashPast === false) s.settings.slashPast = false;
   } catch (e) {
     /* 壊れた保存データは初期状態で開く(上書きは操作があるまでしない) */
     stateLoadFailed = true;
@@ -3163,6 +3190,9 @@ function render() {
   } catch (e) { /* 失敗してもカレンダー描画は続ける */ }
   var monthShifts = state.shifts[ym] || {};
   var monthStamps = state.stamps[ym] || {};
+  var slashPast = state.settings.slashPast !== false, todayStart = new Date(tY, tM - 1, tD);
+  grid.classList.toggle('slash-past', slashPast);
+  $('past-toggle').setAttribute('aria-pressed', String(slashPast));
 
   for (var i = 0; i < totalCells; i++) {
     var cell = document.createElement('div');
@@ -3201,6 +3231,7 @@ function render() {
       })(dayNum, i < offset);
     } else {
       if (cur.y === tY && cur.m === tM && dayNum === tD) { cell.className += ' today'; cell.setAttribute('aria-current', 'date'); }
+      if (new Date(cur.y, cur.m - 1, dayNum) < todayStart) cell.className += ' past';
       if (selected && selected.y === cur.y && selected.m === cur.m && selected.d === dayNum) {
         cell.className += ' selected';
       }
@@ -6123,6 +6154,12 @@ function foodUnitLabel(f) {
   return /^[0-9]/.test(u) ? u : ('1' + u);
 }
 
+$('past-toggle').addEventListener('click', function () {
+  state.settings.slashPast = state.settings.slashPast === false;
+  saveState();
+  render();
+  toast(state.settings.slashPast ? '終わった日を斜線にしました' : '終わった日も中身を表示します');
+});
 $('nav-diet').addEventListener('click', function () {
   renderDiet();
   openSheet('diet');
@@ -6138,7 +6175,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.diet-tab'), function (b
     ['today', 'review', 'settings'].forEach(function (k) {
       $('dpane-' + k).style.display = (k === name) ? '' : 'none';
     });
-    if (name === 'review') { renderDietGraph(); renderRoad(); renderBody(); renderDietMonthSummary(); }
+    if (name === 'review') { resetWeightInput(); renderReview(); }
     if (name === 'settings') { renderDietSettings(); showKcalNoticeOnce(); }
   });
 });
@@ -6149,21 +6186,14 @@ function renderDiet() {
   var w = WEEK_JA[new Date(day.y, day.m - 1, day.d).getDay()];
   $('diet-date').textContent = day.y + '年' + day.m + '月' + day.d + '日(' + w + ')';
 
-  /* --- 体重の入力欄: 表示と保存は分ける(記録ボタンでのみ保存。計画11-4/C) --- */
+  /* --- 体重: ここは表示だけ。記録は「ふりかえり」で(ユーザー指定 2026-12-24) --- */
   var todays = (state.diet.weights[ym] || {})[String(day.d)];
   var prev = latestWeightBefore(day.y, day.m, day.d);
-  var box = $('diet-weight');
-  if (todays !== undefined) {
-    box.value = fmt1(todays);
-    $('diet-weight-prev').textContent = 'この日(' + daysAgoText(dateStrOf(day.y, day.m, day.d)) + ')の記録: ' + fmt1(todays) + 'kg(直すこともできます)';
-  } else if (prev.weight !== null) {
-    box.value = fmt1(prev.weight);   /* 前回値を入れておくだけ。保存はしない */
-    var pk = prev.dateKey.split('-');
-    $('diet-weight-prev').textContent = '前回の記録: ' + daysAgoText(prev.dateKey) + '(' + parseInt(pk[1], 10) + '/' + parseInt(pk[2], 10) + ')・' + fmt1(prev.weight) + 'kg';
-  } else {
-    box.value = fmt1(state.diet.profile.startWeight);
-    $('diet-weight-prev').textContent = 'まだ記録がありません。数字を直して「記録」を押すと保存されます';
-  }
+  $('diet-weight-now').textContent = prev.weight === null ? '--' : fmt1(prev.weight) + ' kg';
+  var pk = prev.weight === null ? null : prev.dateKey.split('-');
+  $('diet-weight-prev').textContent = todays !== undefined ? 'この日(' + daysAgoText(prev.dateKey) + ')の記録です'
+    : pk ? 'この日の記録はまだありません。前回は ' + daysAgoText(prev.dateKey) + '(' + +pk[1] + '/' + +pk[2] + ')'
+    : 'まだ記録がありません。「ふりかえり」で入れられます';
 
   renderBodyCard(day);
   renderDietMeters(ym, day.d);
@@ -6652,23 +6682,50 @@ function afterDietChange(ym, d) {
   renderDietFoods(ym, d);
 }
 
-/* 体重の記録(「記録」ボタンでのみ保存) */
+/* 体重の手入力(「ふりかえり」。「記録」ボタンでのみ保存) */
+function weightInputDay() {
+  var x = $('diet-weight-date').value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return x ? { y: +x[1], m: +x[2], d: +x[3] } : null;
+}
+/* 選んだ日の記録か、無ければその前の体重を入れておく(保存はしない) */
+function renderWeightInput() {
+  var day = weightInputDay(), note = $('diet-weight-note');
+  if (!day) { note.textContent = '測った日を選んでください'; return; }
+  var now = (state.diet.weights[ymKey(day.y, day.m)] || {})[String(day.d)];
+  var prev = latestWeightBefore(day.y, day.m, day.d);
+  $('diet-weight').value = fmt1(prev.weight !== null ? prev.weight : state.diet.profile.startWeight);
+  note.textContent = now !== undefined ? 'この日はもう ' + fmt1(now) + 'kg の記録があります。直すときは、数字を変えて「記録」を押します。'
+    : '数字を直して「記録」を押すと保存されます。';
+}
+/* ふりかえりを開くたびに今日へ戻す */
+function resetWeightInput() {
+  var t = new Date(), today = dateStrOf(t.getFullYear(), t.getMonth() + 1, t.getDate());
+  $('diet-weight-date').max = today;
+  $('diet-weight-date').value = today;
+  renderWeightInput();
+}
+$('diet-weight-date').addEventListener('change', renderWeightInput);
 $('diet-weight-save').addEventListener('click', function () {
-  var day = dietDay();
-  var ym = ymKey(day.y, day.m);
-  var t = String($('diet-weight').value).trim();
-  var v = parseFloat(t);
-  if (!t || !isFinite(v) || v < 20 || v > 300) {
+  var day = weightInputDay();
+  if (!day) { toast('測った日を選んでください'); return; }
+  var t = new Date();
+  if (new Date(day.y, day.m - 1, day.d) > t) { toast('先の日付には入れられません'); return; }
+  var s = String($('diet-weight').value).trim(), v = parseFloat(s);
+  if (!s || !isFinite(v) || v < 20 || v > 300) {
     toast('体重は 20〜300 の数字で入れてください(例: 72.0)');
     return;
   }
-  var v10 = Math.round(v * 10);
+  var v10 = Math.round(v * 10), ym = ymKey(day.y, day.m);
   if (!state.diet.weights[ym]) state.diet.weights[ym] = {};
   state.diet.weights[ym][String(day.d)] = v10;   /* 同じ日は上書き */
   saveState();
-  renderDiet();
-  toast(fmt1(v10) + 'kg を記録しました');
+  renderDiet(); renderReview();
+  toast(day.m + '/' + day.d + ' ' + fmt1(v10) + 'kg を記録しました');
 });
+/* ふりかえりの表示をまとめて描き直す */
+function renderReview() {
+  renderDietGraph(); renderRoad(); renderBody(); renderWeightInput(); renderDietMonthSummary();
+}
 
 $('diet-goto-foods').addEventListener('click', function () {
   var tab = document.querySelector('.diet-tab[data-dtab="settings"]');
@@ -6730,7 +6787,7 @@ function renderDietGraph() {
   dietGraphPoints = [];
 
   if (!data.length) {
-    note.textContent = 'まだ記録がありません。「今日」タブで体重を記録すると、ここに現れます。';
+    note.textContent = 'まだ記録がありません。上で体重を記録すると、ここに現れます。';
     ctx.fillStyle = token('--ink-2');
     ctx.font = '13px sans-serif';
     ctx.fillText('まだ記録がありません', 12, cssH / 2);
@@ -6870,7 +6927,7 @@ function renderRoad() {
   roadTable('road-table', [], []);
   cv.style.display = all.length ? '' : 'none';
   if (!all.length) {
-    note.textContent = 'まだ記録がありません。「今日」タブで体重を記録すると、予測が出ます。';
+    note.textContent = 'まだ記録がありません。上で体重を記録すると、予測が出ます。';
     return;
   }
   /* 出発点は、いちばん新しい記録までの7日間の平均(1日だけの上下で予測が動かないように) */
@@ -7106,7 +7163,7 @@ $('body-go').addEventListener('click', function () {
   if (done) {
     saveState();
     $('body-in').value = '';
-    renderDiet(); renderDietGraph(); renderRoad(); renderBody(); renderDietMonthSummary();
+    renderDiet(); renderReview();
   }
 });
 
@@ -7234,7 +7291,7 @@ $('road-bulk-go').addEventListener('click', function () {
     mo[String(d)] = Math.round(kg * 10);
     added++;
   });
-  if (added || set) { saveState(); renderDiet(); renderDietGraph(); renderDietMonthSummary(); renderRoad(); renderLastWeighed(); }
+  if (added || set) { saveState(); renderDiet(); renderReview(); }
   var msg = [];
   if (added) msg.push(added + '日ぶんの体重を入れました。');
   if (set) msg.push('設定を' + set + 'つ入れました。');
@@ -7786,6 +7843,7 @@ $('backup-restore').addEventListener('click', function () {
   if (d.settings && typeof d.settings === 'object' && typeof d.settings.userName === 'string') {
     s.settings.userName = d.settings.userName;
   }
+  if (d.settings && d.settings.slashPast === false) s.settings.slashPast = false;
   state = s;
   /* 復元は正常な操作。起動時の読み込み失敗の印が残っていると入れ替えがスキップされるので戻す */
   stateLoadFailed = false;
