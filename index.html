@@ -24,7 +24,7 @@
     --accent: #FF2E88;  --accent-ink: #FFFFFF;
     --sat: #00C2D1; --sun: #FF2E88;
     --danger: #FF5C5C; --warn: #E8A0C8; --ok: #3DDC97;
-    --early: #FFB84D; --late: #7C8CF8;   /* 共有モードの早番・遅番(休みは --ok) */
+    --early: #FFB84D; --late: #7C8CF8; --half: #F2E6A2;   /* 共有モードの早番・遅番・半9(休みは --ok) */
     --warn-soft: #1A0F1E; --danger-soft: rgba(255,92,92,.12); --ok-soft: rgba(61,220,151,.12);
     --backdrop: rgba(0,0,0,.65);
     --radius-s: 4px; --radius-m: 6px; --radius-l: 8px; --radius-sheet: 12px; --radius-full: 999px;
@@ -443,7 +443,8 @@
   .share-head .close-x { margin-left: 8px; }
   .share-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; min-height: 24px; margin: 12px 4px 4px; }
   .share-legend span { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
-  .share-legend i { width: 14px; height: 14px; border-radius: var(--radius-s); }
+  .share-legend small { font-size: 12px; font-weight: 400; color: var(--ink-2); }
+  .share-legend i { flex: 0 0 auto; width: 14px; height: 14px; border-radius: var(--radius-s); }
   #share-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--line); }
   .share-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; aspect-ratio: 1 / 1.25; padding: 5px 2px 2px; background: var(--surface); }
   .share-cell.other { background: var(--bg); color: var(--ink-3); }
@@ -456,6 +457,7 @@
   .sk-off { background: var(--ok); }
   .sk-early { background: var(--early); }
   .sk-late { background: var(--late); }
+  .sk-half { background: var(--half); }
   .sk-day, .sk-other { background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); }
   .share-sum { padding: 16px 4px 0; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
   .share-sum div { display: flex; gap: 12px; margin-bottom: 4px; }
@@ -7382,24 +7384,33 @@ function syncFeelcycleFromMail() {
    state.shifts を読むだけで、何も保存しない。
    ★ 人に見せる画面なので、メモ・時刻・スタンプ・運動・食事は出さない。
      希休・有休は区別せず「休み」、健診・MT・店舗名などは名前を出さず「その他」にする */
+/* hours は決まった勤務時間(ユーザー指定 2026-12-24)。変わったらここだけ直す。
+   listed: 日にちを画面に並べる / copied: テキストのコピーに入れる */
 var SHARE_KINDS = [
-  { id: 'off', name: '休み', color: '--ok' }, { id: 'early', name: '早番', color: '--early' },
-  { id: 'late', name: '遅番', color: '--late' }, { id: 'day', name: '日勤', color: '--surface-2' },
+  { id: 'off', name: '休み', color: '--ok', listed: true, copied: true },
+  { id: 'early', name: '早番', color: '--early', hours: '8:30–17:30', listed: true, copied: true },
+  { id: 'late', name: '遅番', color: '--late', hours: '9:30–18:30', note: '30分〜2時間残業の可能性あり', listed: true, copied: true },
+  { id: 'half', name: '半9', color: '--half', hours: '9:00–13:00', listed: true, copied: true },
+  { id: 'day', name: '日勤', color: '--surface-2', hours: '9:00–18:00', copied: true },
   { id: 'other', name: 'その他', color: '--surface-2' }
 ];
 var shareCur = null;   /* 共有モードで見ている月 {y, m}。カレンダー本体の月とは別に動く */
 
 function shareKindOf(label) {
-  if (isOffShiftLabel(label)) return SHARE_KINDS[0];
-  for (var i = 1; i < 4; i++) if (SHARE_KINDS[i].name === label) return SHARE_KINDS[i];
-  return SHARE_KINDS[4];
+  var id = isOffShiftLabel(label) ? 'off' : /^半(9|日|休)/.test(label) ? 'half' : '';   /* 書き方が「半日」などでも「半9」にそろえる(ユーザー指定) */
+  return SHARE_KINDS.filter(function (k) { return id ? k.id === id : k.name === label; })[0] || SHARE_KINDS[SHARE_KINDS.length - 1];
+}
+/* 登録してある開始時刻が、その種類の決まった時間と違うか(時刻が無い・読めないときは false) */
+function shareTimeDiffers(kind, time) {
+  var t = /(\d{1,2})[::](\d{2})/.exec(time || '');
+  return !!(t && kind.hours && kind.hours.split('–')[0] !== Number(t[1]) + ':' + t[2]);
 }
 /* その月のマスの並びと、種類ごとの日にち。画面・画像・テキストの3つとも、これだけを見て作る */
 function shareMonth(y, m) {
   var offset = (new Date(y, m - 1, 1).getDay() + 6) % 7, dim = daysInMonth(y, m);
   var prevDim = new Date(y, m - 1, 0).getDate();
   var mo = state.shifts[ymKey(y, m)] || {};
-  var out = { cells: [], days: {}, blank: 0, kinds: [] };
+  var out = { cells: [], days: {}, blank: 0, odd: [], kinds: [] };
   for (var i = 0; i < Math.ceil((offset + dim) / 7) * 7; i++) {
     var d = i - offset + 1, cell = { d: d, col: i % 7, inMonth: d >= 1 && d <= dim, kind: null };
     if (d < 1) cell.d = prevDim + d;
@@ -7408,6 +7419,7 @@ function shareMonth(y, m) {
       var sh = normShift(mo[String(d)]);
       if (sh) {
         cell.kind = shareKindOf(sh.label);
+        if (shareTimeDiffers(cell.kind, sh.time)) out.odd.push(d + '日');
         (out.days[cell.kind.id] = out.days[cell.kind.id] || []).push(d + '日(' + '月火水木金土日'.charAt(cell.col) + ')');
       } else out.blank++;
     }
@@ -7416,9 +7428,6 @@ function shareMonth(y, m) {
   out.kinds = SHARE_KINDS.filter(function (k) { return out.days[k.id]; });
   return out;
 }
-/* 日にちを文で並べるのは、休み・早番・遅番だけ */
-function shareListed(data) { return data.kinds.filter(function (k) { return k.id !== 'day' && k.id !== 'other'; }); }
-
 function shareEl(tag, cls, text) {
   var el = document.createElement(tag);
   if (cls) el.className = cls;
@@ -7432,31 +7441,34 @@ function renderShare() {
   $('share-y').textContent = shareCur.y + '年';
   put($('share-legend'), data.kinds.map(function (k) {
     var s = shareEl('span');
-    return put(s, [shareEl('i', 'sk-' + k.id), k.name]);
+    return put(s, [shareEl('i', 'sk-' + k.id), put(shareEl('b'), [k.name + (k.hours ? ' ' + k.hours : ''), k.note && shareEl('small', '', '(' + k.note + ')')])]);
   }));
   put($('share-grid'), data.cells.map(function (c) {
     var cell = shareEl('div', 'share-cell' + (c.col === 5 ? ' sat' : c.col === 6 ? ' sun' : '') +
       (!c.inMonth ? ' other' : isNow && c.d === t.getDate() ? ' today' : ''));
     return put(cell, [shareEl('div', 'd', c.d), c.kind && shareEl('div', 'share-tag sk-' + c.kind.id, c.kind.name)]);
   }));
-  var lines = shareListed(data).map(function (k) {
+  var lines = data.kinds.filter(function (k) { return k.listed; }).map(function (k) {
     var days = data.days[k.id];
     return put(shareEl('div'), [shareEl('b', '', k.name), put(shareEl('span'), days.map(function (d, i) {
       return shareEl('span', '', d + (i < days.length - 1 ? '・' : ''));
     }))]);
   });
   if (!data.kinds.length) lines.push('この月のシフトはまだ入っていません。');
-  else if (data.blank) lines.push('シフトが入っていない日が' + data.blank + '日あります(空欄のまま送られます)。');
+  else if (data.blank) lines.push(shareEl('p', '', 'シフトが入っていない日が' + data.blank + '日あります(空欄のまま送られます)。'));
+  if (data.odd.length) lines.push(shareEl('p', '', '登録した開始時刻が、上の時間と違う日があります: ' + data.odd.join('・')));
   put($('share-sum'), lines);
   $('share-image').disabled = !data.kinds.length;
-  $('share-copy').disabled = !shareListed(data).length;
+  $('share-copy').disabled = !data.kinds.some(function (k) { return k.copied; });
 }
 
 /* 送る画像(PNG)を描く。横1080px。今日のしるしは、後から見る人には意味がないので描かない */
 function drawShareImage(y, m) {
   var data = shareMonth(y, m), css = getComputedStyle(document.documentElement);
   function color(name) { return css.getPropertyValue(name).trim(); }
-  var W = 1080, GX = 48, GY = 270, CW = (W - GX * 2) / 7, CH = 156;
+  var notes = data.kinds.filter(function (k) { return k.note; });
+  var legendRows = Math.ceil(data.kinds.length / 2);
+  var W = 1080, GX = 48, GY = 210 + legendRows * 60 + notes.length * 50, CW = (W - GX * 2) / 7, CH = 156;
   var c = document.createElement('canvas');
   c.width = W; c.height = GY + CH * (data.cells.length / 7) + 48;
   var x = c.getContext('2d');
@@ -7479,10 +7491,13 @@ function drawShareImage(y, m) {
   x.fillStyle = color('--bg'); x.fillRect(0, 0, W, c.height);
   var w = text(m + '月', GX, 112, 76, 700, '--ink');
   text(y + '年', GX + w + 24, 112, 38, 400, '--ink-2');
-  var lx = GX;
-  data.kinds.forEach(function (k) {
-    box(lx, 150, 36, 36, 8, k.color, plain(k));
-    lx += 50 + text(k.name, lx + 50, 181, 36, 600, '--ink') + 40;
+  data.kinds.forEach(function (k, i) {   /* 2列に並べる */
+    var lx = GX + (i % 2) * 500, ly = 150 + Math.floor(i / 2) * 60;
+    box(lx, ly, 36, 36, 8, k.color, plain(k));
+    text(k.name + (k.hours ? ' ' + k.hours : ''), lx + 50, ly + 31, 36, 600, '--ink');
+  });
+  notes.forEach(function (k, i) {
+    text('※ ' + k.name + 'は' + k.note, GX, 150 + legendRows * 60 + 28 + i * 50, 32, 400, '--ink-2');
   });
   '月火水木金土日'.split('').forEach(function (d, i) {
     text(d, GX + CW * (i + 0.5), GY - 18, 32, 600, i === 5 ? '--sat' : i === 6 ? '--sun' : '--ink-2', 'center');
@@ -7526,7 +7541,7 @@ $('share-prev').addEventListener('click', function () { moveShareMonth(-1); });
 $('share-next').addEventListener('click', function () { moveShareMonth(1); });
 $('share-copy').addEventListener('click', function () {
   var data = shareMonth(shareCur.y, shareCur.m);
-  copyText(shareCur.m + '月のシフト\n' + shareListed(data).map(function (k) {
+  copyText(shareCur.m + '月のシフト\n' + data.kinds.filter(function (k) { return k.copied; }).map(function (k) {
     return k.name + ': ' + data.days[k.id].join('・');
   }).join('\n'), 'コピーしました。LINEなどに貼ってください');
 });
