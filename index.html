@@ -7412,7 +7412,7 @@ function syncFeelcycleFromMail() {
    人に見せるための画面。休み・早番・遅番だけを大きく出し、画像かテキストで送れる。
    state.shifts を読むだけで、何も保存しない。
    ★ 人に見せる画面なので、メモ・時刻・スタンプ・運動・食事は出さない。
-     希休・有休は区別せず「休み」、ほかの種類に当てはまらないシフト(健診・応援・店舗名など)は、
+     希休・有休は区別せず「休み」、健診は「日勤」にする(9時〜18時の勤務)。ほかの種類に当てはまらないシフト(応援・店舗名など)は、
      名前を出さず全部「MT」にする(「その他」は使わない。ユーザー指定 2026-12-24) */
 /* hours は決まった勤務時間(ユーザー指定 2026-12-24)。変わったらここだけ直す。
    listed: 日にちを画面に並べる / copied: テキストのコピーに入れる
@@ -7428,7 +7428,8 @@ var SHARE_KINDS = [
 var shareCur = null;   /* 共有モードで見ている月 {y, m}。カレンダー本体の月とは別に動く */
 
 function shareKindOf(label) {
-  var id = isOffShiftLabel(label) ? 'off' : /^半(9|日|休)/.test(label) ? 'half' : '';   /* 書き方が「半日」などでも「半9」にそろえる(ユーザー指定) */
+  var id = isOffShiftLabel(label) ? 'off' : /^半(9|日|休)/.test(label) ? 'half' :
+    /^(健診|検診|健康診断)/.test(label) ? 'day' : '';   /* 書き方が「半日」などでも「半9」にそろえる(ユーザー指定) */
   return SHARE_KINDS.filter(function (k) { return id ? k.id === id : k.name === label; })[0] || SHARE_KINDS[SHARE_KINDS.length - 1];   /* 最後 = MT */
 }
 /* 登録してある開始時刻が、その種類の決まった時間と違うか(時刻が無い・読めないときは false) */
