@@ -90,7 +90,7 @@
   .cal-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); overflow: hidden; }
   #grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0 -1px -1px 0; touch-action: pan-y; }
   .cell {
-    position: relative; aspect-ratio: 1 / 1.15; min-width: 0; min-height: 0; overflow: hidden;
+    position: relative; aspect-ratio: 1 / 1.36; min-width: 0; min-height: 0; overflow: hidden;
     display: flex; flex-direction: column; gap: 1px; padding: 3px 3px 2px;
     border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: pointer;
   }
@@ -113,7 +113,7 @@
   /* 運動: できた日は塗りの丸角、これからの日は線だけ */
   .cell-ex { margin-top: auto; display: flex; align-items: center; gap: 2px; height: 14px; font-size: 11px; line-height: 14px; letter-spacing: -.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; }
   .cell-ex .ic { width: 12px; height: 12px; stroke-width: 2.2px; }
-  .cell-ex .when { min-width: 0; overflow: hidden; }
+  .cell-ex .when { min-width: 0; margin: 0 -1px; font-size: 10px; overflow: hidden; }
   .cell-ex .did { flex: 0 0 auto; display: inline-flex; align-items: center; height: 14px; padding: 0 3px; border-radius: var(--radius-s); background: var(--ok); color: var(--primary-ink); }
 
   /* 筋トレの間隔があいたときの知らせ */
@@ -425,7 +425,9 @@
   /* ===== 幅の狭い端末 ===== */
   @media (max-width: 360px) {
     main { padding-left: 8px; padding-right: 8px; }
-    .cell { padding: 2px 2px 1px; }
+    .cell { padding: 2px 2px 1px; aspect-ratio: 1 / 1.5; }
+    .cell-more { right: 2px; font-size: 10px; }
+    .cell.today .num { width: 18px; }
     .cell-item { font-size: 10px; line-height: 12px; }
     .cell-ex .when { display: none; }
     .rec-label { min-width: 60px; }
@@ -439,7 +441,7 @@
     .name-banner { grid-column: 1 / -1; }
     .cal-col { grid-column: 1; grid-row: 2; }
     #day-card { grid-column: 2; grid-row: 2; margin-top: 24px; }
-    #grid .cell { aspect-ratio: 1 / .85; padding: 8px; }
+    #grid .cell { aspect-ratio: 1 / .95; padding: 6px 8px; }
     #stamp-chip-row { flex-wrap: wrap; padding-right: 12px; }
     .chip-scroll::after { display: none; }
     nav { position: absolute; top: 16px; right: 24px; display: flex; gap: 4px; padding: 0; border: 0; background: none; }
@@ -2882,7 +2884,7 @@ function buildCellExerciseLine(ym, d, shEntry) {
     el.appendChild(ic('bike'));
     var when = document.createElement('span');
     when.className = 'when';
-    when.textContent = txt + (res.boosted ? '↑' : '');
+    when.textContent = (musclePlan || muscleDone ? txt.replace('/', '') : txt) + (res.boosted ? '↑' : '');
     el.appendChild(when);
     spoken.push('フィール予定 ' + (bk ? bk.text : txt));
   }
