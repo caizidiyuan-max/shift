@@ -444,6 +444,10 @@
   .share-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; min-height: 24px; margin: 12px 4px 4px; }
   .share-legend span { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
   .share-legend small { font-size: 12px; font-weight: 400; color: var(--ink-2); }
+  .share-legend .busy-dot, .share-cell .busy-dot { width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--accent); }
+  .share-legend .busy-dot { width: 12px; height: 12px; margin: 0 1px; }
+  .share-cell { position: relative; }
+  .share-cell .busy-dot { position: absolute; top: 4px; right: 3px; }
   .share-legend i { flex: 0 0 auto; width: 14px; height: 14px; border-radius: var(--radius-s); }
   #share-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--line); }
   .share-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; aspect-ratio: 1 / 1.25; padding: 5px 2px 2px; background: var(--surface); }
@@ -506,6 +510,7 @@
     .rec-label { min-width: 60px; }
     .share-cell { aspect-ratio: 1 / 1.6; padding-left: 1px; padding-right: 1px; }
     .share-tag { width: 100%; font-size: 12px; }
+    .share-cell .busy-dot { top: 2px; right: 1px; width: 7px; height: 7px; }
     .share-tag.two div { font-size: 10px; }   /* 幅が40pxしかないので、ここだけ下限より小さくする */
     .share-actions .btn { padding: 0 4px; font-size: 14px; }
   }
@@ -7414,7 +7419,7 @@ function syncFeelcycleFromMail() {
 /* ================= 共有モード(2026-12-24) =================
    人に見せるための画面。休み・早番・遅番だけを大きく出し、画像かテキストで送れる。
    state.shifts を読むだけで、何も保存しない。
-   ★ 人に見せる画面なので、メモ・時刻・スタンプ・運動・食事は出さない。
+   ★ 人に見せる画面なので、メモ・時刻・スタンプ・運動・食事は出さない(「予定あり」の丸だけは例外)。
      希休・有休は区別せず「休み」、健診は「日勤(健診)」、他院へのヘルプは「日勤(ヘルプ)」と出す(9時〜18時の勤務)。
      ほかの種類に当てはまらないシフト(会議・研修の略語など)は、
      名前を出さず全部「MT」にする(「その他」は使わない。ユーザー指定 2026-12-24) */
@@ -7429,6 +7434,9 @@ var SHARE_KINDS = [
   { id: 'day', name: '日勤', color: '--surface-2', hours: '9:00–18:00', copied: true },
   { id: 'mt', name: 'MT', color: '--warn', hours: '8:30–18:00', ownTime: true, listed: true, copied: true }
 ];
+/* このスタンプを押した日に「予定あり」の丸を付ける(ユーザー指定 2026-12-24)。
+   メモやほかのスタンプの日には付けない。相手には丸だけを見せ、内容は出さない */
+var SHARE_BUSY_STAMP = '予定あり';
 var shareCur = null;   /* 共有モードで見ている月 {y, m}。カレンダー本体の月とは別に動く */
 
 /* 時間は日勤と同じで、かっこで補足を付ける日(ユーザー指定 2026-12-24)。「日勤(健診)」「日勤(ヘルプ)」。
@@ -7456,12 +7464,15 @@ function shareMonth(y, m) {
   var offset = (new Date(y, m - 1, 1).getDay() + 6) % 7, dim = daysInMonth(y, m);
   var prevDim = new Date(y, m - 1, 0).getDate();
   var mo = state.shifts[ymKey(y, m)] || {};
-  var out = { cells: [], days: {}, blank: 0, odd: [], kinds: [], subs: {} };   /* subs: 日勤のうち、かっこの補足が付く日 */
+  var out = { cells: [], days: {}, blank: 0, odd: [], kinds: [], subs: {}, busy: [] };   /* subs: 日勤のうち、かっこの補足が付く日 */
   for (var i = 0; i < Math.ceil((offset + dim) / 7) * 7; i++) {
     var d = i - offset + 1, cell = { d: d, col: i % 7, inMonth: d >= 1 && d <= dim, kind: null };
     if (d < 1) cell.d = prevDim + d;
     else if (d > dim) cell.d = d - dim;
     else {
+      var stamps = (state.stamps[ymKey(y, m)] || {})[String(d)];
+      cell.busy = Array.isArray(stamps) && stamps.indexOf(SHARE_BUSY_STAMP) >= 0;
+      if (cell.busy) out.busy.push(d + '日(' + '月火水木金土日'.charAt(cell.col) + ')');
       var sh = normShift(mo[String(d)]);
       if (sh) {
         cell.kind = shareKindOf(sh.label);
@@ -7490,18 +7501,19 @@ function renderShare() {
   put($('share-legend'), data.kinds.map(function (k) {
     var s = shareEl('span');
     return put(s, [shareEl('i', 'sk-' + k.id), put(shareEl('b'), [k.name + (k.hours ? ' ' + k.hours : ''), k.note && shareEl('small', '', '(' + k.note + ')')])]);
-  }));
+  }).concat(data.busy.length ? put(shareEl('span'), [shareEl('i', 'busy-dot'), put(shareEl('b'), ['予定あり', shareEl('small', '', '(内容は非表示)')])]) : []));
   put($('share-grid'), data.cells.map(function (c) {
     var cell = shareEl('div', 'share-cell' + (c.col === 5 ? ' sat' : c.col === 6 ? ' sun' : '') +
       (!c.inMonth ? ' other' : isNow && c.d === t.getDate() ? ' today' : ''));
-    return put(cell, [shareEl('div', 'd', c.d), c.kind && put(shareEl('div', 'share-tag sk-' + c.kind.id + (c.sub ? ' two' : '')), [c.kind.name, c.sub && shareEl('div', '', c.sub)])]);
+    return put(cell, [c.busy && shareEl('i', 'busy-dot'), shareEl('div', 'd', c.d), c.kind && put(shareEl('div', 'share-tag sk-' + c.kind.id + (c.sub ? ' two' : '')), [c.kind.name, c.sub && shareEl('div', '', c.sub)])]);
   }));
-  var lines = data.kinds.filter(function (k) { return k.listed; }).map(function (k) {
-    var days = data.days[k.id];
-    return put(shareEl('div'), [shareEl('b', '', k.name), put(shareEl('span'), days.map(function (d, i) {
+  function dayLine(name, days) {
+    return put(shareEl('div'), [shareEl('b', '', name), put(shareEl('span'), days.map(function (d, i) {
       return shareEl('span', '', d + (i < days.length - 1 ? '・' : ''));
     }))]);
-  });
+  }
+  var lines = data.kinds.filter(function (k) { return k.listed; }).map(function (k) { return dayLine(k.name, data.days[k.id]); });
+  if (data.busy.length) lines.push(dayLine('予定あり', data.busy));
   if (!data.kinds.length) lines.push('この月のシフトはまだ入っていません。');
   else if (data.blank) lines.push(shareEl('p', '', 'シフトが入っていない日が' + data.blank + '日あります(空欄のまま送られます)。'));
   if (data.odd.length) lines.push(shareEl('p', '', '登録した開始時刻が、上の時間と違う日があります: ' + data.odd.join('・')));
@@ -7515,7 +7527,8 @@ function drawShareImage(y, m) {
   var data = shareMonth(y, m), css = getComputedStyle(document.documentElement);
   function color(name) { return css.getPropertyValue(name).trim(); }
   var notes = data.kinds.filter(function (k) { return k.note; });
-  var legendRows = Math.ceil(data.kinds.length / 2);
+  var busyAt = data.busy.length ? data.kinds.length : -1;   /* 「予定あり」は凡例の最後 */
+  var legendRows = Math.ceil((data.kinds.length + (busyAt < 0 ? 0 : 1)) / 2);
   var W = 1080, GX = 48, GY = 210 + legendRows * 60 + notes.length * 50, CW = (W - GX * 2) / 7, CH = 156;
   var c = document.createElement('canvas');
   c.width = W; c.height = GY + CH * (data.cells.length / 7) + 48;
@@ -7544,6 +7557,12 @@ function drawShareImage(y, m) {
     box(lx, ly, 36, 36, 8, k.color, plain(k));
     text(k.name + (k.hours ? ' ' + k.hours : ''), lx + 50, ly + 31, 36, 600, '--ink');
   });
+  function dot(px, py, r) { x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fillStyle = color('--accent'); x.fill(); }
+  if (busyAt >= 0) {
+    var bx = GX + (busyAt % 2) * 500, by = 150 + Math.floor(busyAt / 2) * 60;
+    dot(bx + 18, by + 18, 14);
+    text('予定あり', bx + 50, by + 31, 36, 600, '--ink');
+  }
   notes.forEach(function (k, i) {
     text('※ ' + k.name + 'は' + k.note, GX, 150 + legendRows * 60 + 28 + i * 50, 32, 400, '--ink-2');
   });
@@ -7556,6 +7575,7 @@ function drawShareImage(y, m) {
     x.strokeStyle = color('--line'); x.lineWidth = 2; x.strokeRect(cx, cy, CW, CH);
     text(cell.d, cx + CW / 2, cy + 52, 40, cell.inMonth ? 700 : 400,
       !cell.inMonth ? '--ink-3' : cell.col === 5 ? '--sat' : cell.col === 6 ? '--sun' : '--ink', 'center');
+    if (cell.busy) dot(cx + CW - 20, cy + 22, 11);
     if (!cell.kind) return;
     var ink = plain(cell.kind) ? '--ink-2' : '--primary-ink', mid = cx + CW / 2;
     box(cx + 8, cy + (cell.sub ? 64 : 76), CW - 16, cell.sub ? 84 : 60, 8, cell.kind.color, plain(cell.kind));
@@ -7596,6 +7616,7 @@ $('share-copy').addEventListener('click', function () {
     if (k.copied && data.days[k.id].length) lines.push(k.name + ': ' + data.days[k.id].join('・'));
     if (k.id === 'day') Object.keys(data.subs).forEach(function (sub) { lines.push(k.name + sub + ': ' + data.subs[sub].join('・')); });
   });
+  if (data.busy.length) lines.push('予定あり: ' + data.busy.join('・'));
   copyText(lines.join('\n'), 'コピーしました。LINEなどに貼ってください');
 });
 $('share-image').addEventListener('click', function () {
