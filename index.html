@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-11 -->
+<!-- shift-calendar build 2026-12-24-12 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -8,1298 +8,574 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#050A12">
 <title>シフトカレンダー</title>
 <style>
+  /* ===== デザイントークン(2026-12-24 デザイン改定。深い紺黒+シアン+マゼンタの差し色)=====
+     色・角丸・影はここに定義したものだけを使う。シフト種別の色(ユーザー設定)と、
+     筋トレの部位の色相(--h。胸・背中・脚を見分けるための色)だけが例外。
+     ★ 発光(--glow-*)を使ってよいのは、主ボタン・今日マーカー・選択中のマス・月見出しの4つだけ */
   :root {
-    /* クリーム色の紙のような配色(2026-07-27 デザイン調整。シフト名の文字色は変更していない) */
-    --navy: #3a4470;        /* ヘッダー: クリームに馴染む、少し落ち着いた紺 */
-    --navy-dark: #2b3355;
-    --sat: #2f6ba8;
-    --sun: #c0453f;
-    --line: #e5ded0;        /* 枠線: 細く淡いグレーベージュ */
-    --bg: #faf6ee;          /* 背景: クリーム色の紙 */
-    --cell-bg: #fffdf8;     /* マスの地色(背景よりわずかに明るい) */
-    --ink: #3a3630;         /* 文字: 真っ黒ではない濃いグレー */
-    --dim: #b6ae9e;
+    color-scheme: dark;
+    --bg: #050A12;  --surface: #0B1420;  --surface-2: #142335;
+    --ink: #E6F1F5; --ink-2: #9DB2C2;    --ink-3: #6B8092;   --line: #1F3247;
+    --primary: #00C2D1; --primary-ink: #050A12;
+    --accent: #FF3DA5;
+    --sat: #6BB1FF; --sun: #FF7A8A;
+    --danger: #FF5C6C; --warn: #F2B84B; --ok: #2FD6A0;
+    /* 注意ボックスの淡い地色(上の意味色を薄めたもの) */
+    --danger-soft: rgba(255,92,108,.12); --warn-soft: rgba(242,184,75,.12); --ok-soft: rgba(47,214,160,.12);
+    --backdrop: rgba(0,0,0,.65);
+    --radius-s: 2px; --radius-m: 4px; --radius-l: 6px; --radius-sheet: 8px;
+    --shadow: 0 4px 16px rgba(0,0,0,.45);
+    --glow-primary: 0 0 12px rgba(0,194,209,.45);
+    --glow-accent: 0 0 10px rgba(255,61,165,.60);
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", Meiryo, monospace;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  /* 画面の高さにアプリを固定(dvh = アドレスバーの出入りに追従する高さ。古い端末は 100vh で代用) */
   html, body { height: 100vh; height: 100dvh; }
   body {
-    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
-    background: var(--bg);
-    color: var(--ink);
-    display: flex;
-    flex-direction: column;
-    overscroll-behavior: none;
-    overflow: hidden;
+    font-family: var(--mono); letter-spacing: .04em;
+    font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums;
+    background: var(--bg); color: var(--ink);
+    overscroll-behavior: none; overflow: hidden;
   }
+  button, input, textarea, select { font: inherit; letter-spacing: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  h1, h2, h3 { font-weight: 700; }
 
-  /* ===== ヘッダー ===== */
+  /* UIアイコン(Lucide)。色は文字色に従う。押した相手がボタンになるよう、アイコン自体は反応しない */
+  .ic {
+    width: 1.25em; height: 1.25em; flex: 0 0 auto; vertical-align: -.25em; pointer-events: none;
+    fill: none; stroke: currentColor; stroke-width: 1.75px; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .ic.fill { fill: currentColor; }
+
+  /* ===== 画面の骨組み ===== */
+  #app { position: relative; height: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; }
   header {
-    background: var(--navy);
-    color: #fff;
-    padding: calc(env(safe-area-inset-top) + 8px) 10px 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    flex-shrink: 0;
+    flex: 0 0 auto; display: flex; align-items: center; gap: 4px;
+    padding: calc(env(safe-area-inset-top) + 8px) 12px 4px 16px;
   }
-  header .ym {
-    text-align: center;
-    line-height: 1.15;
-    min-width: 7em;
+  header .ym { flex: 1 1 auto; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+  header .m { font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: .08em; color: var(--primary); text-shadow: var(--glow-primary); }
+  header .y { font-size: 13px; color: var(--ink-2); }
+  .icon-btn {
+    flex: 0 0 auto; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: var(--radius-m); background: none; color: var(--ink); font-size: 16px;
   }
-  header .ym .y { font-size: 12px; display: block; }
-  header .ym .m { font-size: 22px; font-weight: bold; }
-  header button {
-    background: none;
-    border: none;
-    color: #fff;
-    font-size: 22px;
-    padding: 6px 14px;
-    cursor: pointer;
+  .icon-btn:active { background: var(--surface-2); }
+  .today-btn {
+    position: relative; height: 36px; padding: 0 16px; margin-left: 4px;
+    border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); font-size: 13px; font-weight: 600;
   }
-  header .today-btn {
-    position: absolute;
-    right: 10px;
-    font-size: 13px;
-    border: 1px solid #fff;
-    border-radius: 4px;
-    padding: 5px 9px;
-  }
-  /* 見た目はそのまま、タップの当たり判定だけを上下左右7pxずつ広げる(44px確保) */
-  header .today-btn::after {
-    content: '';
-    position: absolute;
-    top: -7px; right: -7px; bottom: -7px; left: -7px;
-  }
-  header { position: relative; }
+  .today-btn::after { content: ''; position: absolute; inset: -5px -1px; }   /* 当たり判定だけ44pxに広げる */
+  .today-btn:active { background: var(--surface-2); }
 
-  /* ===== 曜日行 ===== */
-  .weekdays {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    background: var(--navy);
-    color: #fff;
-    font-size: 12px;
-    text-align: center;
-    padding-bottom: 4px;
-    flex-shrink: 0;
-  }
-  .weekdays .sat { color: #9ec9ff; }
-  .weekdays .sun { color: #ffb3b3; }
+  main { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 12px 16px; -webkit-overflow-scrolling: touch; }
+
+  /* 名前が未登録のときだけ出る案内 */
+  .name-banner { display: none; align-items: center; gap: 12px; margin-bottom: 8px; padding: 4px 4px 4px 12px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: 12px; color: var(--ink-2); }
+  .name-banner.show { display: flex; }
+  .name-banner span { flex: 1 1 auto; }
+  .name-banner button { flex: 0 0 auto; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--primary); font-size: 13px; font-weight: 700; }
 
   /* ===== カレンダー ===== */
-  #grid {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    grid-auto-rows: 1fr;    /* 行の高さを均等にして空き高さいっぱいに広げる */
-    flex: 1 1 auto;
-    min-height: 0;          /* flexの中で縮めるための必須指定 */
-    overflow-y: auto;       /* 収まらない小画面ではカレンダー部分だけスクロール */
-    border-top: 1px solid var(--line);
-    border-left: 1px solid var(--line);
-  }
+  .weekdays { display: grid; grid-template-columns: repeat(7, 1fr); padding: 4px 0; font-size: 11px; color: var(--ink-2); text-align: center; }
+  .weekdays .sat { color: var(--sat); }
+  .weekdays .sun { color: var(--sun); }
+  .cal-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); overflow: hidden; }
+  #grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0 -1px -1px 0; touch-action: pan-y; }
   .cell {
-    position: relative;
-    background: var(--cell-bg);
-    border-right: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-    min-height: 44px;
-    padding: 1px 2px;   /* マス内に少し余白を持たせる(高さは最小限に) */
-    font-size: 11px;
-    text-align: center;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    overflow: hidden;
+    position: relative; aspect-ratio: 1 / 1.36; min-width: 0; min-height: 0; overflow: hidden;
+    display: flex; flex-direction: column; gap: 1px; padding: 3px 3px 2px;
+    border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: pointer;
   }
-  .cell .num {
-    font-size: 12px;
-    font-weight: bold;
-    line-height: 14px;
-    width: 18px;
-    height: 14px;
-    border-radius: 7px;
-    align-self: flex-start;
-    margin-left: 2px;
-    flex-shrink: 0;
-  }
+  .cell:focus-visible { outline-offset: -2px; }
+  .cell .num { flex: 0 0 auto; width: 20px; height: 18px; line-height: 18px; text-align: center; font-size: 13px; }
   .cell.sat .num { color: var(--sat); }
-  .cell.sun .num { color: var(--sun); text-decoration: underline; }
-  .cell.other { background: #f4efe3; }
-  .cell.other .num { color: var(--dim); font-weight: normal; }
-  /* 今日はクリーム背景に埋もれないよう強調する(2026-08-14: カラーフィルタ利用者向けにさらに濃い色へ変更) */
-  .cell.today { background: #4d4d4d; }
-  /* シフト名は通常マスでは種類ごとの色文字+淡い帯で表示するが、今日のマスは背景が黒に近いため
-     文字色を白で上書きして読めるようにする(種類ごとの色分けロジック自体は変更しない) */
-  .cell.today .shift { color: #fff !important; background: rgba(255, 255, 255, 0.18) !important; }
-  .cell.today .time { color: #f0f0f0; }
-  /* 自分で書いたメモがある日の印(2026-07-28 変更)。
-     絵文字では分かりにくかったので、マス右下に色つきの折り目マークを出す。
-     シフト表の補足(時刻行の「●」)とは、色・位置・形で区別できる */
-  .cell.has-note::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    border-width: 0 0 11px 11px;
-    border-style: solid;
-    border-color: transparent transparent #1565c0 transparent;  /* 青系の三角 */
-    pointer-events: none;
-  }
-  /* 今日のマス(背景#4d4d4d)は青#1565c0だと沈んで見えなくなる(実測コントラスト比 約1.47:1)ため、
-     今日のマスの三角だけミント色に変更する。
-     2026-08-19: 従来のミント色(#69f0ae)はメモ印のオレンジ(#ffb84d)と白黒フィルタでの
-     明るさがほぼ同じ(輝度601換算 192 対 193 でわずか0.9差)で見分けにくかったため、
-     より明るいペールミントに変更(実測コントラスト比 約7.61:1、WCAG AA基準4.5:1をクリア。
-     輝度601換算は約235.7となり、メモ印との差が約42.7に拡大。形・位置・サイズは変更なし) */
-  .cell.today.has-note::after {
-    border-color: transparent transparent #c8ffe6 transparent;
-  }
-  .cell.today .num { background: var(--navy); color: #fff; text-align: center; }
-  .cell.selected { outline: 2px solid var(--navy); outline-offset: -2px; }
-  /* シフト名はカレンダーの主役。文字数に応じて入る最大サイズにする(実測で調整) */
-  .cell .shift {
-    font-weight: 900;
-    font-size: 22px;      /* 極太表示は維持(サイズ・太さは変更しない) */
-    line-height: 1.25;   /* 太い書体の上下がはみ出して切れないよう余裕を持たせる */
-    letter-spacing: -0.5px;
-    margin-top: auto;     /* 日付の数字との間にゆとりを作り、シフト名を中央寄りに置く */
-    margin-bottom: auto;
-    -webkit-text-stroke: 0.3px currentColor;  /* 線を太らせてさらに濃く見せる */
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    flex-shrink: 0;   /* 縦に潰れて文字が切れるのを防ぐ */
-    /* 文字の背景に帯を敷いて視認性を上げる(帯の色は JS でシフト色の淡色を設定)。
-       横幅はマスいっぱいまで使えるよう、左右の余白は最小限にする */
-    border-radius: 4px;
-    padding: 0 2px;
-    box-sizing: border-box;
-  }
-  /* 3文字以上は横幅がぎりぎりなので、帯の左右余白を詰めて文字の場所を確保する */
-  .cell .shift.mid { font-size: 17px; letter-spacing: -1px; padding: 0 1px; }  /* 3文字 */
-  .cell .shift.long { font-size: 13px; letter-spacing: -0.8px; padding: 0; }   /* 4文字以上は余白なしで幅を確保 */
-  /* 時刻+印の行。絵文字が入っても折り返して高さが増えないよう1行に固定する */
-  .cell .time {
-    font-size: 9px;
-    line-height: 1;
-    color: #666;
-    flex-shrink: 0;
-    max-width: 100%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: clip;
-  }
-  /* スタンプは専用の行に文字で出す。押したものは必ず全部出す(隠さない)。
-     入りきらない日は絵文字だけにして2行に折り返す */
-  .cell .cell-stamps {
-    font-size: 9px;
-    line-height: 1.05;
-    color: #4a4438;
-    letter-spacing: -0.5px;
-    white-space: nowrap;
-    max-width: 100%;
-    flex-shrink: 0;
-    margin-top: 0;
-  }
-  .cell .cell-stamps.two-line {
-    white-space: normal;   /* 絵文字だけにして折り返す */
-    word-break: break-all;
-    line-height: .9;
-    font-size: 8px;        /* 2行になる日は少し小さくして必ずマス内に収める */
-  }
-  /* 3行以上になる日(繰り返し予定+手動スタンプが多数重なる日)はさらに小さく */
-  .cell .cell-stamps.many-line { font-size: 6px; line-height: .85; }
-  .cell .cell-stamps.tiny-line { font-size: 5px; line-height: .8; }
-  .cell .memo-dot {
-    font-size: 8px;
-    line-height: 1;
-    color: #e08600;
-    flex-shrink: 0;
-    max-width: 100%;
-    white-space: nowrap;
-    overflow: hidden;
-  }
-  /* 「今日」のマス(背景がダーク #4d4d4d)ではメモ印・スタンプ文字・運動予定行だけ
-     明るい色に上書きして視認性を確保する(2026-08-18 微調整。他のマスの色は変更しない) */
-  .cell.today .memo-dot { color: #ffb84d; }
-  .cell.today .cell-stamps { color: #f0f0f0; }
-  .cell.today .cell-ex { color: #f0f0f0; }
-  /* マス下部の運動予定(🚴回数・💪)。シフト名の表示を邪魔しない小さな1行 */
-  .cell .cell-ex {
-    font-size: 9px;
-    line-height: 1;
-    color: #6b6355;
-    letter-spacing: -0.5px;
-    white-space: nowrap;
-    overflow: hidden;
-    max-width: 100%;
-    flex-shrink: 0;
-    margin-top: 1px;
-  }
+  .cell.sun .num { color: var(--sun); }
+  .cell.other { background: var(--bg); }
+  .cell.other .num { color: var(--ink-3); }
+  /* 今日 = 数字の丸 / 選択中 = 地色と内側の枠。形が違うので色が分からなくても区別できる */
+  .cell.today .num { width: 20px; height: 20px; line-height: 20px; margin-bottom: -2px; border-radius: var(--radius-m); background: var(--accent); color: var(--primary-ink); font-weight: 700; box-shadow: var(--glow-accent); }
+  .cell.selected { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--primary), inset var(--glow-primary); }
+  .cell-item { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; font-size: 11px; line-height: 13px; white-space: nowrap; letter-spacing: -.3px; color: var(--ink-2); }
+  .cell-item.shift { color: var(--ink); font-weight: 600; }
+  .cell-item .t { min-width: 0; overflow: hidden; }
+  .dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 1px; background: var(--ink-3); }
+  .cell-more { position: absolute; top: 4px; right: 4px; font-size: 11px; line-height: 16px; color: var(--ink-2); }
+  .cell-note { position: absolute; top: 0; right: 0; border: 5px solid; border-color: var(--primary) var(--primary) transparent transparent; }
+  .cell.has-note .cell-more { right: 11px; }
+  /* 運動: できた日は塗りの丸角、これからの日は線だけ */
+  .cell-ex { margin-top: auto; display: flex; align-items: center; gap: 2px; height: 14px; font-size: 11px; line-height: 14px; letter-spacing: -.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; }
+  .cell-ex .ic { width: 12px; height: 12px; stroke-width: 2.2px; }
+  .cell-ex .when { min-width: 0; margin: 0 -1px; font-size: 10px; overflow: hidden; }
+  .cell-ex .did { flex: 0 0 auto; display: inline-flex; align-items: center; height: 14px; padding: 0 3px; border-radius: var(--radius-s); background: var(--ok); color: var(--primary-ink); }
 
-  /* 幅の狭い端末(iPhone SE 第1世代など)は全体を一段小さくして、
-     運動予定の行がマスに入る高さを作る(問題42)。
-     ※ 上の .cell 系の指定を上書きするため、必ずそれらより後に置くこと */
-  @media (max-width: 360px) {
-    .cell { padding: 0 1px; }
-    .cell .shift { font-size: 18px; line-height: 1.1; }
-    .cell .shift.mid { font-size: 13px; }
-    .cell .shift.long { font-size: 10px; }
-    .cell .num { font-size: 10px; line-height: 11px; height: 11px; width: 14px; }
-    .cell .time { font-size: 8px; line-height: 1; }
-    .cell .memo-dot { font-size: 7px; }
-    .cell .cell-stamps { font-size: 7px; line-height: .95; margin-top: 0; }
-    .cell .cell-stamps.two-line { font-size: 6px; line-height: .85; }
-    .cell .cell-stamps.many-line { font-size: 5px; line-height: .8; }
-    .cell .cell-stamps.tiny-line { font-size: 4px; line-height: .75; }
-    .cell .cell-ex { font-size: 7px; line-height: .95; margin-top: 0; }
-    .cell .shift { line-height: 1.05; }
-  }
+  /* 筋トレの間隔があいたときの知らせ */
+  .muscle-gap-note { display: none; }
+  .muscle-gap-note.show { display: block; margin-bottom: 4px; }
 
-  /* ===== シフト入力バー+スタンプチップ ===== */
-  #di-bar {
-    background: var(--navy);
-    color: #fff;
-    padding: 7px 12px;
-    font-size: 13px;
-    flex-shrink: 0;
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-  }
-  #di-bar .di-date { font-weight: bold; white-space: nowrap; }
-  #di-bar .di-info {
-    font-size: 12px;
-    min-width: 0;
-    flex: 1 1 auto;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  /* メモを書くボタン(日付を選んでいないときは隠す)。
-     15章 ステップ25(2026-09-14): 予約欄の開閉ボタン #di-book-btn も同じ見た目(値は変えていない) */
-  #di-note-btn, #di-book-btn, #di-kikai-btn {
-    flex: 0 0 auto;
-    background: #fff;
-    color: var(--navy);
-    border: none;
-    border-radius: 6px;
-    padding: 0 10px;
-    min-height: 32px;
-    font-size: 12px;
-    font-weight: bold;
-    cursor: pointer;
-  }
-  #di-book-btn { white-space: nowrap; }   /* 15章 ステップ25: 「🎫予約2▾」が2行に折れないように */
-  /* 20章(2026-10-03): 機械チェックの「🔧済 / 🔧✓」ボタンも折れないように(値は既存と同じ) */
-  #di-kikai-btn { white-space: nowrap; }
-  #di-bar .di-info { cursor: pointer; }   /* タップで全文を表示する */
-  @media (max-width: 360px) {
-    #di-bar { padding: 4px 12px; }
-    #di-note-btn, #di-book-btn, #di-kikai-btn { min-height: 28px; }
-  }
-  #chip-area {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px;
-    background: var(--cell-bg);
-    border-bottom: 1px solid var(--line);
-    flex-shrink: 0;
-  }
-  #stamp-chip-row {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;               /* チップが多いときは横スクロール */
-    -webkit-overflow-scrolling: touch;
-  }
-  .chip-hint { font-size: 12px; color: #666; }
-  #edit-stamps-btn {
-    flex: 0 0 auto;
-    background: #f1ece0;
-    color: var(--navy);
-    border: 1px solid var(--navy);
-    border-radius: 8px;
-    padding: 9px 10px;
-    font-size: 12px;
-    cursor: pointer;
-  }
+  /* ===== 選択日の詳細カード ===== */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); }
+  #day-card { margin-top: 12px; }
+  #di-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 12px 12px 8px 16px; }
+  #di-bar .di-date { flex: 1 1 auto; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  #di-bar .di-info { order: 9; flex: 1 0 100%; min-width: 0; color: var(--ink-2); cursor: pointer;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .pill-btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .pill-btn:active { background: var(--surface-2); }
+  #chip-area { display: flex; align-items: center; border-top: 1px solid var(--line); padding: 4px 4px 4px 0; }
+  .chip-scroll { position: relative; flex: 1 1 auto; min-width: 0; }
+  .chip-scroll::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 32px; pointer-events: none;
+    background: linear-gradient(to right, transparent, var(--surface)); }
+  #stamp-chip-row { display: flex; gap: 8px; overflow-x: auto; padding: 4px 32px 4px 12px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  #stamp-chip-row::-webkit-scrollbar { display: none; }
+  .stamp-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 14px;
+    border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); font-size: 13px; white-space: nowrap; }
+  .stamp-chip:active { background: var(--surface-2); }
+  .stamp-chip.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); font-weight: 600; }
+  .chip-hint { padding: 12px 0; font-size: 12px; color: var(--ink-2); }
 
   /* ===== 下部メニュー ===== */
-  nav {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr 1fr;
+  nav { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  nav button { min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: none; font-size: 11px; line-height: 1.2; white-space: nowrap; }
+  nav button:active { background: var(--surface-2); }
+  nav .ic { width: 20px; height: 20px; }
+
+  /* ===== シート共通 ===== */
+  .sheet-back, .modal-back { position: fixed; inset: 0; background: var(--backdrop); display: none; z-index: 10; }
+  .modal-back { z-index: 20; }
+  .sheet-back.open, .modal-back.open { display: block; }
+  .sheet, .modal {
     border-top: 1px solid var(--line);
-    background: #f3ede1;
-    flex-shrink: 0;
-    padding-bottom: env(safe-area-inset-bottom);
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; display: none; max-width: 480px; margin: 0 auto;
+    max-height: 88%; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px calc(env(safe-area-inset-bottom) + 24px);
+    background: var(--bg); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   }
-  nav button {
-    background: none;
-    border: none;
-    padding: 10px 4px 8px;
-    font-size: 12px;
-    cursor: pointer;
-    color: var(--ink);
-  }
-  nav button .ico { display: block; font-size: 20px; margin-bottom: 2px; }
+  .modal { z-index: 21; }
+  .sheet.open, .modal.open { display: block; animation: sheet-up .22s ease-out; }
+  @keyframes sheet-up { from { transform: translateY(32px); opacity: 0; } }
+  .sheet-head { position: sticky; top: 0; z-index: 6; margin: 0 -16px; padding: 0 12px 4px 16px; background: var(--bg); touch-action: none; }
+  .sheet-handle-touch { display: flex; justify-content: center; padding: 8px 0 4px; cursor: grab; }
+  .sheet-handle-bar { width: 36px; height: 4px; border-radius: var(--radius-m); background: var(--line); }
+  .sheet-title { display: flex; align-items: center; gap: 4px; min-height: 44px; }
+  .sheet-title h2, .sheet-title h3 { flex: 1 1 auto; font-size: 17px; letter-spacing: .08em; white-space: nowrap; }
+  .close-x { background: var(--surface-2); }
+  .close-x:active { background: var(--line); }
 
-  /* ===== シート(下からせり上がる画面) ===== */
-  .sheet-back {
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,.45);
-    display: none;
-    z-index: 10;
+  .step { margin: 24px 4px 8px; font-size: 13px; font-weight: 700; color: var(--ink-2); letter-spacing: .1em; }
+  .step.first { margin-top: 12px; }
+  .step.danger { color: var(--danger); }
+  .sheet .card { padding: 16px; margin-bottom: 16px; }
+  .sheet .card .hint:first-child { margin-bottom: 12px; }
+  .hint { font-size: 12px; color: var(--ink-2); line-height: 1.6; }
+  .field-label { display: block; margin-bottom: 4px; font-size: 12px; color: var(--ink-2); }
+  .step-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .step-no { flex: 0 0 auto; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: var(--radius-m); background: var(--primary); color: var(--primary-ink); font-size: 13px; font-weight: 700; }
+
+  /* ===== ボタン・入力 ===== */
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 16px; margin-top: 12px;
+    border: 1px solid var(--primary); border-radius: var(--radius-m); background: var(--primary); color: var(--primary-ink); font-size: 15px; font-weight: 600; }
+  .btn:not(.sub):not(.danger) { box-shadow: var(--glow-primary); }
+  .btn:active { opacity: .85; }
+  .btn.sub { background: var(--surface); border-color: var(--line); color: var(--ink); }
+  .btn.sub:active { background: var(--surface-2); opacity: 1; }
+  .btn.small { min-height: 44px; font-size: 13px; }
+  .btn.danger { background: var(--surface); border-color: var(--danger); color: var(--danger); }
+  .btn.danger.solid { background: var(--danger); color: var(--primary-ink); }
+  input[type=text], input[type=number], textarea {
+    width: 100%; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface); padding: 0 12px;
+    height: 44px; font-size: 16px;   /* 16px未満だとiPhoneが入力時に画面を拡大してしまう */
   }
-  .sheet-back.open { display: block; }
-  .sheet {
-    position: fixed;
-    left: 0; right: 0; bottom: 0;
-    background: var(--cell-bg);
-    border-radius: 14px 14px 0 0;
-    max-height: 88%;
-    overflow-y: auto;
-    padding: 14px 16px calc(env(safe-area-inset-bottom) + 20px);
-    z-index: 11;
-    display: none;
+  textarea { display: block; height: auto; min-height: 96px; padding: 12px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--primary); outline-offset: -1px; }
+  ::placeholder { color: var(--ink-3); font-size: 13px; }
+
+  /* 注意・結果のボックス */
+  .notice, .result-box, .ex-orphan-note, .muscle-gap-note, .book-rest-note {
+    padding: 8px 12px; border-radius: var(--radius-s); background: var(--warn-soft); border-left: 4px solid var(--warn); font-size: 12px; line-height: 1.6; color: var(--ink);
   }
-  .sheet.open { display: block; }
-  /* 常に触れる「つまみ」(2026-08-08 追加。運動予定・食事シートのみ)。
-     リストのスクロール位置に関係なく、いつでも下スワイプで閉じられる専用エリア。
-     position: sticky でシートの表示領域の一番上に固定し、リスト本体とはタッチ対象を分離する */
-  .sheet-handle {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    margin: -14px -16px 20px;
-    background: var(--cell-bg);
-    border-radius: 14px 14px 0 0;
-  }
-  .sheet-handle-touch {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 40px;      /* 指が多少ずれても反応するよう当たり判定を確保 */
-    touch-action: none;    /* この上ではブラウザのスクロールを渡さない(.sd-handle と同じ考え方) */
-    cursor: grab;
-  }
-  .sheet-handle-bar {
-    width: 42px;
-    height: 5px;
-    border-radius: 3px;
-    background: #d8d0c0;   /* クリーム基調に馴染む控えめな色 */
-  }
-  .sheet h2 {
-    font-size: 16px;
-    margin-bottom: 10px;
-    color: var(--navy);
-  }
-  .sheet .close-x {
-    position: absolute;
-    top: 10px; right: 12px;
-    background: #eee;
-    border: none;
-    border-radius: 50%;
-    width: 30px; height: 30px;
-    font-size: 15px;
-    cursor: pointer;
-  }
-  /* つまみがある2シートだけ、✕ボタンをつまみの下にずらして重なりを防ぐ */
-  .sheet-handle + .close-x { top: 58px; }
-  .sheet .step {
-    font-size: 13px;
-    margin: 10px 0 6px;
-    font-weight: bold;
-  }
-  .sheet .hint { font-size: 12px; color: #666; line-height: 1.6; }
-  .btn {
-    display: block;
-    width: 100%;
-    background: var(--navy);
-    color: #fff;
-    border: none;
-    border-radius: 8px;
-    padding: 12px;
-    font-size: 15px;
-    font-weight: bold;
-    cursor: pointer;
-    margin: 8px 0;
-  }
-  .btn.sub { background: #fff; color: var(--navy); border: 2px solid var(--navy); }
-  .btn.small { padding: 8px; font-size: 13px; }
-  .btn.danger { background: #b71c1c; color: #fff; }
-  .btn:disabled { opacity: .5; }
-  textarea {
-    width: 100%;
-    min-height: 90px;
-    border: 1px solid #bbb;
-    border-radius: 8px;
-    padding: 8px;
-    font-size: 13px;
-    font-family: inherit;
-  }
-  input[type=text] {
-    width: 100%;
-    border: 1px solid #bbb;
-    border-radius: 8px;
-    padding: 10px;
-    font-size: 15px;
-  }
-  .notice {
-    background: #fff6e0;
-    border: 1px solid #eccd85;
-    border-radius: 8px;
-    padding: 9px 10px;
-    font-size: 12px;
-    line-height: 1.6;
-    margin: 10px 0;
-  }
-  .result-box {
-    background: #eef3ff;
-    border: 1px solid #b9c6ee;
-    border-radius: 8px;
-    padding: 10px;
-    font-size: 13px;
-    line-height: 1.7;
-    margin: 10px 0;
-    display: none;
-  }
-  .result-box.error { background: #ffefef; border-color: #e2a8a8; }
+  .notice { margin-bottom: 12px; }
+  .result-box { display: none; margin-top: 12px; background: var(--surface-2); border-color: var(--primary); font-size: 13px; }
   .result-box.show { display: block; }
+  .result-box.error { background: var(--danger-soft); border-color: var(--danger); }
+  .ex-orphan-note { display: none; margin-bottom: 8px; }
+  .ex-orphan-note.show { display: block; }
 
-  /* スタンプのチップ(枠線付きの四角。ON中は塗りつぶし) */
-  .stamp-chip {
-    flex: 0 0 auto;
-    border: 2px solid var(--navy);
-    border-radius: 8px;
-    background: #fff;
-    color: var(--navy);
-    padding: 8px 10px;
-    font-size: 13px;
-    font-weight: bold;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .stamp-chip.on {
-    background: var(--navy);
-    color: #fff;
-  }
-
-  /* 種類一覧 */
-  .type-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-  .type-item {
-    border-radius: 6px;
-    padding: 5px 10px;
-    font-size: 13px;
-    font-weight: bold;
-    color: #fff;
-  }
-
-  /* スタンプの編集(設定シート内) */
-  .stampdef-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
-  .stampdef-row .sd-name {
-    flex: 1 1 auto;
-    font-size: 14px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .stampdef-row button {
-    flex: 0 0 auto;
-    background: #fff;
-    color: var(--navy);
-    border: 1px solid var(--navy);
-    border-radius: 6px;
-    padding: 6px 10px;
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .stampdef-row button.sd-del { color: #b71c1c; border-color: #b71c1c; }
-  /* 繰り返し予定の一覧(設定シート内) */
-  .recur-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
-  .recur-row .rc-name {
-    flex: 1 1 auto;
-    font-size: 13px;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .recur-row .rc-when { font-size: 11px; color: #6b6355; flex: 0 0 auto; }
-  .recur-row button {
-    flex: 0 0 auto;
-    background: #fff;
-    border: 1px solid #c9c1b0;
-    color: var(--navy);
-    border-radius: 6px;
-    padding: 0 8px;
-    min-height: 40px;
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .recur-row button.rc-toggle.on { background: var(--navy); color: #fff; border-color: var(--navy); }
-  .recur-row button.rc-del { color: #b71c1c; border-color: #d8a5a5; }
-  .recur-row.off .rc-name, .recur-row.off .rc-when { opacity: .45; }
-
-  /* 並べ替えの取っ手(ここだけドラッグに反応する) */
-  .sd-handle {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    min-height: 40px;
-    font-size: 18px;
-    color: #a79f8d;
-    cursor: grab;
-    touch-action: none;      /* 取っ手の上ではブラウザのスクロールを渡さない */
-    user-select: none;
-  }
-  .stampdef-row button.sd-move {
-    padding: 0 6px;
-    min-height: 40px;
-    min-width: 32px;
-    font-size: 12px;
-    color: #6b6355;
-    border-color: #d8d0c0;
-  }
-  .stampdef-row button.sd-move:disabled { opacity: .35; }
-  /* つまんでいる行: 浮き上がって見せる */
-  .stampdef-row.sd-dragging {
-    position: relative;
-    z-index: 5;
-    opacity: .9;
-    box-shadow: 0 6px 14px rgba(0,0,0,.25);
-    background: var(--cell-bg);
-    border-radius: 8px;
-  }
-  /* 場所を空ける他の行はなめらかに動かす(つまんでいる行は指に追従させるので除く) */
-  .stampdef-row { transition: transform .12s ease; }
-  .stampdef-row.sd-dragging { transition: none; }
+  /* ===== 設定の一覧 ===== */
+  .type-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .type-item { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--radius-m); font-size: 13px; }
+  .stampdef-row, .recur-row, .diet-row { border-bottom: 1px solid var(--line); min-height: 48px; }
+  .stampdef-row:last-child, .recur-row:last-child, .diet-row:last-child, .habit-row:last-child { border-bottom: 0; }
+  .stampdef-row { display: flex; align-items: center; background: var(--surface); transition: transform .12s ease; }
+  .stampdef-row .sd-name { flex: 1 1 auto; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sd-handle { flex: 0 0 auto; width: 32px; height: 44px; display: inline-flex; align-items: center; font-size: 16px; color: var(--ink-3); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .stampdef-row.sd-dragging { position: relative; z-index: 5; box-shadow: var(--shadow); border-radius: var(--radius-s); transition: none; }
+  .stampdef-row .icon-btn, .recur-row .icon-btn, .diet-row .icon-btn { font-size: 14px; color: var(--ink-2); }
+  .stampdef-row .icon-btn.sd-move { width: 36px; }
+  .icon-btn.del, .stampdef-row .icon-btn.del, .recur-row .icon-btn.del, .diet-row .icon-btn.del { color: var(--danger); }
+  .text-btn { flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; border-radius: var(--radius-s); background: none; color: var(--primary); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .text-btn:active { background: var(--surface-2); }
+  .text-btn.dr-del { color: var(--danger); }
+  .recur-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 4px; padding: 4px 0; }
+  .recur-row .rc-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .recur-row .rc-when { grid-row: 2; font-size: 12px; color: var(--ink-2); }
+  .recur-row button { grid-row: 1 / 3; }
+  .recur-row.off .rc-name, .recur-row.off .rc-when { opacity: .5; }
+  .rc-toggle { min-width: 56px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .rc-toggle.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+  #stamp-def-list { scroll-margin-top: 140px; }
+  .build-note { margin-top: 16px; text-align: center; }
+  #reset-confirm { display: none; }
+  #reset-confirm.show { display: block; margin-top: 12px; }
 
   /* ===== 運動予定 ===== */
-  .ex-month-bar { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; }
-  .ex-month { font-size: 15px; font-weight: bold; color: var(--ink); min-width: 7em; text-align: center; }
-  .ex-nav-btn {
-    background: var(--cell-bg);
-    border: 1px solid #cfc7b5;
-    color: var(--navy);
-    border-radius: 8px;
-    min-width: 44px;
-    min-height: 40px;
-    font-size: 15px;
-    cursor: pointer;
-  }
-  /* 2026-12-24: 目標数・筋トレ回数の表示は消す(復活させるかもしれないので要素と更新処理は残し、見えなくするだけ) */
+  .ex-month { min-width: 5.5em; text-align: center; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  /* 目標数・筋トレ回数の表示は消してある(復活させるかもしれないので要素と更新処理は残す) */
   #ex-feel-box, .ex-muscle-line { display: none; }
-  /* 部位の1行(2026-12-24)。ふだんは「次にやる部位」だけ。押すとほかの部位も出る */
-  .mpp-row { display:flex; align-items:baseline; gap:8px; width:100%; box-sizing:border-box; padding:7px 10px; margin:6px 0 0; border:0; border-left:6px solid hsl(var(--h),60%,50%); border-radius:8px; background:hsl(var(--h),70%,94%); color:var(--ink,#222); font-size:14px; font-family:inherit; text-align:left; }
-  .mpp-row.next { font-size:16px; }
-  .mpp-row .mpp-name { font-weight:bold; white-space:nowrap; }
-  .mpp-row .mpp-el { font-weight:bold; white-space:nowrap; }
-  .mpp-row .mpp-pre { font-size:12px; color:#666; white-space:nowrap; }
-  .mpp-row .mpp-more { margin-left:auto; font-size:12px; color:#666; white-space:nowrap; }
-  .mpp-row.warn .mpp-el { color:#7a5a00; background:#ffe58a; border-radius:4px; padding:0 4px; }
-  .mpp-row.danger .mpp-el { color:#fff; background:#c62828; border-radius:4px; padding:0 4px; }
-  /* 予定のダイヤル(2026-12-24)。中央の1日だけ大きく、前後の日は細く薄く。上下に動かして見る */
-  .sch-dial { position:relative; height:112px; overflow-y:scroll; overscroll-behavior:contain; scroll-snap-type:y mandatory; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
-  .sch-dial::-webkit-scrollbar { display:none; }
-  .sch-dial::before, .sch-dial::after { content:''; display:block; height:32px; }
-  .sch-item { box-sizing:border-box; height:48px; scroll-snap-align:center; display:flex; align-items:center; gap:8px; padding:0 10px; border-radius:10px; color:#8a857a; font-size:12px; font-weight:300; cursor:pointer; }
-  .sch-item .sch-tag { flex:0 0 auto; white-space:nowrap; }
-  .sch-item .sch-body { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .sch-item.center { background:#eef1fa; color:var(--navy); font-size:15px; font-weight:bold; }
-  .sch-item.center .sch-body { white-space:normal; line-height:1.3; max-height:2.6em; }
-  .sch-item.center.today { background:var(--navy); color:#fff; font-size:17px; }
-  .sch-item.center.today .sch-body { font-size:16px; }
-  #sheet-exercise > h2 { display:none; }   /* 上の場所を取らないように。月の表示が見出しの代わり */
-  .ex-count-box {
-    background: #eef3ff;
-    border: 1px solid #b9c6ee;
-    border-radius: 10px;
-    padding: 10px 12px;
-    margin-bottom: 4px;
-  }
-  .ex-count-box.achieved { background: #fff7dc; border-color: #c9a227; border-width: 2px; }
-  .ex-count-line { font-size: 14px; margin: 3px 0; }
-  .ex-count-box.achieved #ex-feel-count { color: #b8860b; font-weight: bold; }
-  .ex-feel-msg { font-size: 13px; color: #b8860b; font-weight: bold; margin-top: 2px; min-height: 1.2em; }
-  /* 休んだ記録は控えめに(責める見た目にしない)。ただし読める濃さは確保する */
-  .ex-rest-note { font-size: 11px; color: #6f6a5c; font-weight: normal; }
-  /* 予定の回数に収まらない記録のお知らせ(事実だけを穏やかに伝える) */
-  .ex-orphan-note { display: none; }
-  .ex-orphan-note.show {
-    display: block;
-    background: #fff6e0;
-    border: 1px solid #eccd85;
-    border-radius: 8px;
-    padding: 8px 10px;
-    font-size: 12px;
-    line-height: 1.6;
-    color: #6b5a30;
-    margin-bottom: 8px;
-  }
-  /* 13章(2026-08-24): 筋トレの間隔があいたときの知らせ。カレンダーのすぐ上に1行だけ出す。
-     ふだんは display:none で高さゼロ = カレンダーの位置がガタつかない。
-     白黒表示でも分かるよう、⚠記号・文字・左端の太い縦線・枠線の4つで伝える(色は補助) */
-  .muscle-gap-note { display: none; flex-shrink: 0; }
-  .muscle-gap-note.show {
-    display: block;
-    background: #fff6e0;
-    border: 1px solid #eccd85;
-    border-left: 5px solid #c98b1e;   /* 白黒でも「太い縦線」として形で分かる */
-    border-radius: 8px;
-    color: #6b5a30;
-    font-size: 13px;
-    line-height: 1.5;
-    padding: 6px 10px;
-    margin: 4px 6px 0;
-  }
-  @keyframes ex-flash {
-    0% { background-color: #fff7dc; }
-    35% { background-color: #ffe58a; }
-    100% { background-color: #fff7dc; }
-  }
-  .ex-count-box.flash { animation: ex-flash .6s ease; }
-  .ex-muscle-line { margin-bottom: 10px; }
-  #ex-list { max-height: calc(88vh - 280px); min-height: 240px; overflow-y: auto; margin-top: 8px; }
-  /* 日付一覧(2026-12-24 作り直し)。ふだんは1日1行。押した日だけ開いて記録ボタンを出す。
-     今日は左の太い線・薄い地色・「今日」の文字の3つで分かる(白黒でも読める) */
-  .ex-row { border-bottom: 1px solid var(--line); padding-left: 4px; }
-  .ex-row.ex-row-today { box-shadow: inset 4px 0 0 var(--navy); background: #eef1fa; }
-  .ex-row-head {
-    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 8px;
-    border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
-  }
-  .ex-date { flex: 0 0 52px; white-space: nowrap; font-size: 18px; font-weight: bold; }
-  .ex-date small { margin-left: 4px; font-size: 12px; font-weight: normal; }
+  .sch-dial { position: relative; height: 112px; overflow-y: scroll; overscroll-behavior: contain; scroll-snap-type: y mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .sch-dial::-webkit-scrollbar { display: none; }
+  .sch-dial::before, .sch-dial::after { content: ''; display: block; height: 32px; }
+  .sch-item { height: 48px; scroll-snap-align: center; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: var(--radius-m); color: var(--ink-2); font-size: 12px; cursor: pointer; }
+  .sch-item .sch-tag { flex: 0 0 auto; white-space: nowrap; }
+  .sch-item .sch-body { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sch-item.center { background: var(--surface-2); color: var(--ink); font-size: 15px; font-weight: 600; }
+  .sch-item.center .sch-body { white-space: normal; line-height: 1.3; max-height: 2.6em; }
+  .sch-item.center.today { background: var(--primary); color: var(--primary-ink); font-weight: 700; }
+  /* 次にやる部位の1行。左の帯だけが部位の色 */
+  .mpp-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 8px; padding: 0 12px; border: 1px solid var(--line); border-left: 6px solid hsl(var(--h) 50% 50%); border-radius: var(--radius-s); background: var(--surface); font-size: 13px; text-align: left; }
+  .mpp-row.next { font-size: 15px; }
+  .mpp-row .mpp-name, .mpp-row .mpp-el { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; white-space: nowrap; }
+  .mpp-row .mpp-pre, .mpp-row .mpp-more { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+  .mpp-row .mpp-more { margin-left: auto; display: inline-flex; align-items: center; }
+  .mpp-row.warn .mpp-el { padding: 0 4px; border-radius: var(--radius-s); background: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--warn); }
+  .mpp-row.danger .mpp-el { padding: 0 4px; border-radius: var(--radius-s); background: var(--danger); color: var(--primary-ink); }
+
+  #ex-list { max-height: calc(88vh - 264px); min-height: 240px; margin-top: 12px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); }
+  .ex-row { border-bottom: 1px solid var(--line); }
+  .ex-row:last-child { border-bottom: 0; }
+  .ex-row.ex-row-today { box-shadow: inset 4px 0 0 var(--accent); }
+  .ex-row-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 4px 12px 4px 16px; border: 0; background: none; text-align: left; }
+  .ex-row-head:active { background: var(--surface-2); }
+  .ex-row-head:focus-visible { outline-offset: -2px; }
+  .ex-date { flex: 0 0 48px; white-space: nowrap; font-size: 17px; font-weight: 700; }
+  .ex-date small { margin-left: 4px; font-size: 12px; font-weight: 400; }
   .ex-date.sat { color: var(--sat); }
   .ex-date.sun { color: var(--sun); }
-  .ex-shift-label { flex: 0 0 auto; font-size: 13px; font-weight: bold; white-space: nowrap; }
-  .ex-now { flex: 0 0 auto; font-size: 11px; font-weight: bold; color: #fff; background: var(--navy); border-radius: 4px; padding: 2px 6px; }
+  .ex-shift-label { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
+  .ex-now { flex: 0 0 auto; font-size: 11px; font-weight: 700; color: var(--accent); }
   .ex-sum { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
-  .ex-chip { font-size: 13px; padding: 3px 8px; border-radius: 6px; background: #f1ece0; white-space: nowrap; }
-  .ex-row-today .ex-chip { background: #fff; }
-  .ex-chip.done, .ex-row-today .ex-chip.done { background: #2e7d32; color: #fff; font-weight: bold; }
-  .ex-chip.off, .ex-row-today .ex-chip.off { background: none; color: #857d6e; padding: 3px 0; }
-  .ex-chev { flex: 0 0 auto; width: 8px; height: 8px; margin: 0 4px; border: solid #a49b8a; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px,-2px); }
-  .ex-row.open .ex-chev { transform: rotate(-135deg) translate(-2px,-2px); }
-  .ex-detail { display: none; padding: 2px 8px 12px; }
+  .ex-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius-m); background: var(--surface-2); font-size: 12px; white-space: nowrap; }
+  .ex-chip.done { background: var(--ok); color: var(--primary-ink); font-weight: 600; }
+  .ex-chip.off { padding: 2px 0; background: none; color: var(--ink-2); }
+  .ex-chev { flex: 0 0 auto; display: inline-flex; color: var(--ink-3); transition: transform .15s ease; }
+  .ex-row.open .ex-chev { transform: rotate(180deg); }
+  .ex-detail { display: none; padding: 4px 12px 16px 16px; }
   .ex-row.open .ex-detail { display: block; }
-  .ex-log-btn-row { display: flex; gap: 8px; margin: 0 0 10px; }
-  .ex-log-btn { flex: 1 1 0; min-height: 46px; border-radius: 10px; border: 1.5px solid var(--navy); background: #fff; color: var(--navy); font: inherit; font-size: 14px; font-weight: bold; cursor: pointer; }
-  .ex-log-btn.main { background: var(--navy); color: #fff; }
-  .ex-reason { font-size: 12px; color: #857d6e; margin-bottom: 6px; }
-  #ex-list .rec-group { gap: 8px; margin: 0; }
-  #ex-list .rec-slot { gap: 8px; flex: 1 0 100%; }
-  #ex-list .rec-label { font-size: 13px; min-width: 66px; }
-  #ex-list .rec-btn { min-width: 48px; min-height: 42px; border: 1px solid #cfc7b5; border-radius: 10px; font-size: 13px; padding: 0 10px; background: #fff; opacity: 1; }
-  #ex-list .rec-btn.is-done { background: #2e7d32; border-color: #2e7d32; color: #fff; }
-  #ex-list .rec-btn.is-rest { background: #e3e6f5; border-color: #6b74b8; }
-  #ex-list .rec-btn-add, #ex-list .rec-btn-muscle-extra { border-color: transparent; background: none; color: #6b6355; padding: 0 4px; }
-  #ex-list .book-sel { min-height: 42px; border: 1px solid #cfc7b5; border-radius: 10px; }
-  #ex-list .book-sel.is-booked { border: 2px solid var(--navy); }
-  .ex-closure-btn { min-height: 42px; margin-left: auto; padding: 0 4px; border: 0; background: none; color: #857d6e; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+  .ex-log-btn-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .ex-log-btn-row .btn { flex: 1 1 0; margin: 0; padding: 0 8px; white-space: nowrap; }
+  .ex-reason { margin-bottom: 8px; font-size: 12px; color: var(--ink-2); }
 
-  /* ===== 筋トレ記録シート(運動予定シートの上に重なるモーダル) ===== */
-  .modal-back {
-    position: fixed; inset: 0; background: rgba(0,0,0,.5);
-    display: none; z-index: 20;
-  }
-  .modal-back.open { display: block; }
-  .modal {
-    position: fixed; left: 0; right: 0; bottom: 0;
-    background: var(--cell-bg);
-    border-radius: 14px 14px 0 0;
-    max-height: 90%;
-    overflow-y: auto;
-    padding: 14px 16px calc(env(safe-area-inset-bottom) + 20px);
-    z-index: 21;
-    display: none;
-  }
-  .modal.open { display: block; }
-  .modal h3 { font-size: 15px; color: var(--navy); margin-bottom: 6px; }
-  .modal .close-x {
-    position: absolute; top: 10px; right: 12px;
-    background: #eee; border: none; border-radius: 50%;
-    width: 30px; height: 30px; font-size: 15px; cursor: pointer;
-  }
-  .mex-btn-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-  .mex-btn {
-    flex: 0 0 auto;
-    border: 1.5px solid #c9c1b0;
-    background: var(--cell-bg);
-    color: var(--ink);
-    border-radius: 8px;
-    padding: 8px 10px;
-    font-size: 13px;
-    cursor: pointer;
-  }
-  .mex-btn .mex-part { display: block; font-size: 10px; color: #6b6355; margin-top: 1px; }
-  .mex-btn.on { background: #e8f5e9; border-color: #2e7d32; color: #1b5e20; border-width: 2.5px; }
-  /* 部位グループ(2026-12-23): 色相はグループごと(--h)、濃さは細かい部位ごと(--bgl / --bdl) */
-  .mex-group { --h: 35; margin: 10px 0 4px; }
-  .mex-group-head {
-    font-size: 13px; font-weight: bold; color: hsl(var(--h) 55% 28%);
-    border-left: 6px solid hsl(var(--h) 60% 45%); padding-left: 8px; margin-bottom: 2px;
-  }
-  .mex-group .mex-btn {
-    background: hsl(var(--h) 75% var(--bgl, 94%));
-    border-color: hsl(var(--h) 45% var(--bdl, 70%));
-    color: #2b2b2b;
-  }
-  .mex-group .mex-btn.on {
-    background: hsl(var(--h) 60% 36%); border-color: hsl(var(--h) 65% 24%); color: #fff;
-  }
-  .mex-group .mex-btn.on .mex-part { color: rgba(255,255,255,.88); }
-  /* 休憩タイマー(2026-12-23) */
-  .mex-timer {
-    display: flex; align-items: center; justify-content: center; gap: 12px;
-    margin: 10px 0 4px; padding: 8px 10px; border: 1px solid #d8d0c0; border-radius: 10px; background: #fff;
-  }
-  .mex-timer .btn { width: auto; flex: 0 0 auto; margin: 0; padding: 8px 14px; }
-  .mex-group .mex-btn-list { margin: 4px 0 2px; }
-  .mex-timer-label { font-size: 12px; color: #6b6355; white-space: nowrap; }
-  .mex-timer-time { font-size: 26px; font-weight: bold; font-variant-numeric: tabular-nums; color: var(--navy); min-width: 3.2em; text-align: center; }
-  .mex-timer.running { border-color: #1e40c9; background: #eef3ff; }
-  .mex-timer.done { border-color: #2e7d32; background: #e8f5e9; animation: mexTimerFlash 0.6s ease-in-out 4; }
-  .mex-timer.done .mex-timer-time { color: #1b5e20; font-size: 20px; }
-  @keyframes mexTimerFlash { 50% { background: #a5d6a7; } }
-  .mex-prev-note {
-    font-size: 12px; color: #6b6355; background: #eef3ff;
-    border: 1px solid #b9c6ee; border-radius: 8px; padding: 8px 10px; margin: 8px 0;
-  }
-  .mex-prev-head { font-weight: bold; margin-bottom: 2px; }
-  .mex-prev-set.now { color: #1b5e20; font-weight: bold; }
-  .mex-prev-set.now::before { content: '▶ '; }
-  .mex-next-set { margin-top: 4px; color: #1e40c9; font-weight: bold; }
-  .mex-picker-area { display: none; }
-  .mex-picker-area.show { display: block; }
-  .mex-picker-row { display: flex; gap: 14px; justify-content: center; margin: 10px 0; }
-  .mex-picker-col { text-align: center; }
-  .mex-picker-label { font-size: 12px; color: #6b6355; margin-bottom: 4px; }
-  .wheel-picker {
-    position: relative;
-    width: 110px;
-    height: 180px;
-    overflow-y: scroll;
-    scroll-snap-type: y mandatory;
-    -webkit-overflow-scrolling: touch;
-    border: 1px solid #d8d0c0;
-    border-radius: 10px;
-    background: #fff;
-  }
-  .wheel-item {
-    height: 36px;
-    line-height: 36px;
-    text-align: center;
-    scroll-snap-align: center;
-    font-size: 16px;
-    color: #aaa;
-    cursor: pointer;
-  }
-  .wheel-item.wheel-center { color: var(--navy); font-weight: bold; font-size: 19px; }
-  .wheel-center-line {
-    position: absolute;
-    top: 50%; left: 0; right: 0; height: 36px; margin-top: -18px;
-    border-top: 1px solid #cbb; border-bottom: 1px solid #cbb;
-    pointer-events: none;
-  }
-  .mex-log-list { margin: 10px 0; }
-  .mex-log-row {
-    display: flex; align-items: center; gap: 8px;
-    padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: 13px;
-  }
-  .mex-log-row .mlr-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mex-log-row .mlr-val { flex: 0 0 auto; color: #6b6355; }
-  .mex-log-del {
-    flex: 0 0 auto; background: #fff; color: #b71c1c; border: 1px solid #e0a8a8;
-    border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer;
-  }
+  /* ===== 実施の記録(済 / 休み) ===== */
+  .rec-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .rec-slot { flex: 1 0 100%; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
+  .rec-label { flex: 0 0 auto; min-width: 72px; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+  .rec-btn { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 56px; min-height: 44px; padding: 0 12px;
+    border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); font-size: 13px; font-weight: 600; }
+  .rec-btn:active { background: var(--surface-2); }
+  .rec-btn.is-done { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+  .rec-btn.is-rest { background: var(--surface-2); border: 2px solid var(--primary); color: var(--primary); }
+  .rec-btn-moon { min-width: 44px; padding: 0; color: var(--ink-2); font-size: 14px; }
+  .rec-btn-add, .rec-btn-muscle-extra { border-color: transparent; background: none; color: var(--ink-2); padding: 0 4px; font-weight: 400; }
+  .ex-closure-btn { min-height: 44px; margin-left: auto; padding: 0 4px; border: 0; background: none; color: var(--ink-2); font-size: 12px; text-decoration: underline; }
 
-  /* ===== 予定の要約行(昨日・今日・明日の予定。renderScheduleTodayTomorrow が使う) =====
-     2026-08-09: 日付にシフト・運動予定の要約を続けて出すため、折り返しても読みやすいよう行間を確保。
-     2026-09-14: 計画.md 17章で旧「明日の準備」欄を廃止。クラス名 .pk-date はそのまま残す */
-  .pk-date { font-size: 12px; color: #6b6355; margin: -4px 0 6px; line-height: 1.5; }
-
-  /* ===== 実施の記録(済 / 休む) ===== */
-  .rec-group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 2px; }
-  .rec-label { font-size: 11px; color: #6b6355; flex: 0 0 auto; margin-left: 0; }
-  .rec-btn {
-    position: relative;
-    flex: 0 0 auto;
-    font-size: 12px;
-    font-weight: bold;
-    background: var(--cell-bg);
-    color: var(--navy);
-    border: 1.5px solid #c9c1b0;
-    border-radius: 8px;
-    padding: 0 6px;
-    min-height: 40px;   /* 指で押しやすい大きさを確保 */
-    cursor: pointer;
-    transition: background .15s ease, border-color .15s ease, color .15s ease;
-  }
-  .rec-btn.is-done { background: #e8f5e9; border-color: #2e7d32; color: #1b5e20; }
-  .rec-btn.is-rest { background: #eef0fb; border-color: #6b74b8; color: #3f4790; }
-  /* 🌙(休み)は控えめに小さく。ただしタップ領域は40px以上を確保する */
-  .rec-btn-moon {
-    font-size: 13px;
-    font-weight: normal;
-    padding: 0 4px;
-    min-width: 40px;
-    border-style: dashed;
-    border-color: #d3cbb9;
-    opacity: .85;
-  }
-  .rec-btn-moon.is-rest { border-style: solid; opacity: 1; }
-  /* 予定外に行った記録(+追加)。前向きな操作なので済と同系の色 */
-  .rec-btn-add {
-    font-size: 12px;
-    font-weight: normal;
-    color: #2e7d32;
-    border-color: #a5cfa8;
-    border-style: dashed;
-    padding: 0 6px;
-    min-width: 40px;
-  }
-  .rec-btn-extra { font-size: 11px; padding: 0 8px; }
-  /* 臨時で筋トレをした記録(2026-08-09 追加。ウォーキング機能の置き換え)。
-     追加(🚴+)と同じ「前向きな操作」なので同系だが、筋トレ色(オレンジ系)で見分けられるようにする */
-  .rec-btn-muscle-extra {
-    font-size: 12px;
-    font-weight: normal;
-    color: #a34700;
-    border-color: #e8c7a9;
-    border-style: dashed;
-    padding: 0 6px;
-    min-width: 40px;
-  }
-  .rec-btn-muscle-extra-chip {
-    font-size: 11px;
-    padding: 0 8px;
-    background: #ffe9d6;
-    border-color: #a34700;
-    color: #7a3400;
-  }
-
-  /* ===== 15章(2026-09-14): フィールサイクルの予約時刻プルダウン(共通部品 buildBookingSelect) =====
-     日付タップ欄・運動予定シートの一覧行で共用。既存クラスは変更しない。
-     白黒表示でも分かるよう、予約済みは「文字(時刻)+太字+2pxの実線枠」で区別する(色だけに頼らない) */
-  .book-wrap { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
-  .book-sel {
-    font-size: 13px; font-family: inherit; min-height: 32px; padding: 0 22px 0 8px;
-    border: 1.5px solid #c9c1b0; border-radius: 8px; background-color: #fff; color: var(--navy);
-    -webkit-appearance: none; appearance: none;   /* 端末ごとの見た目の差を減らす。▾ は下の background で描く */
-    background-image: linear-gradient(45deg, transparent 50%, var(--navy) 50%),
-                      linear-gradient(135deg, var(--navy) 50%, transparent 50%);
-    background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%;
-    background-size: 5px 5px; background-repeat: no-repeat;
-    cursor: pointer;
-  }
-  .book-sel.is-booked { font-weight: bold; border: 2px solid var(--navy); }   /* 白黒でも太さと枠で分かる */
-  .rec-group .book-sel { min-height: 40px; }        /* 一覧行では済/🌙ボタン(.rec-btn)と同じ高さ */
-  /* 手直し(2026-09-14-03b): 一覧行の1枠ぶん「ラベル・済・🌙・プルダウン」をひとまとめにする箱。
-     行に入りきらないときは枠ごと次の行へ折り返す(プルダウンだけが離れて別の組の予約に見えないように)。
-     「その他…」の時刻入力を開いて箱が行幅を超えるときだけ、箱の中で時刻入力が折り返す */
-  .rec-slot { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; flex: 0 1 auto; max-width: 100%; }
-  .rec-slot .book-wrap { flex-wrap: wrap; max-width: 100%; }
+  /* 予約時刻のプルダウン。予約済みは太字と太い枠で区別する */
+  .book-wrap { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
+  .book-sel { min-height: 44px; padding: 0 28px 0 12px; border: 1px solid var(--line); border-radius: var(--radius-m); background-color: var(--surface); font-size: 13px; cursor: pointer;
+    -webkit-appearance: none; appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
+    background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+  .book-sel.is-booked { border: 2px solid var(--primary); font-weight: 700; }
   .book-other { display: none; align-items: center; gap: 4px; }
   .book-other.show { display: inline-flex; }
-  .book-other input[type=time] {
-    font-size: 13px; font-family: inherit; min-height: 32px; padding: 0 6px;
-    border: 1.5px solid #c9c1b0; border-radius: 8px; background: #fff; color: var(--navy);
-  }
-  .book-other button {
-    font-size: 12px; font-family: inherit; font-weight: bold; min-height: 32px; padding: 0 8px;
-    background: #fff; color: var(--navy); border: 2px solid var(--navy); border-radius: 8px; cursor: pointer;
-  }
-  /* 15章 ステップ22(2026-09-14)→ ステップ25(同日 B案): 日付タップ欄の予約プルダウン(#di-bar の直下)。
-     #di-bar の「🎫予約▾」ボタンを押したときだけ .show で出す。それ以外は display:none で高さゼロ。
-     開閉と出す条件は renderBookBar() で判定する。#chip-area と同じ背景・区切り線。
-     ステップ25: 横スクロールをやめて折り返す。折り返しは「枠名+プルダウン」のかたまり(.book-item)単位 */
-  #book-bar { display: none; flex-shrink: 0; }
-  #book-bar.show {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;   /* 縦4px・横10px */
-    padding: 2px 8px; background: var(--cell-bg); border-bottom: 1px solid var(--line);
-  }
-  /* 1枠ぶん「枠名+プルダウン(+その他の入力)」のかたまり。行に入りきらなければ、かたまりごと次の行へ */
-  #book-bar .book-item { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: 0 1 auto; max-width: 100%; }
-  #book-bar .book-item .book-wrap { flex-wrap: wrap; max-width: 100%; }   /* その他…の入力はかたまりの中で改行してよい */
-  #book-bar .book-slot { font-size: 11px; color: #6b6355; flex: 0 0 auto; }
-  /* 修正 2026-09-14-07 V4: 6行の月でカレンダーが縮みすぎないよう、この欄の中だけ薄くする(28px)。
-     .book-sel 本体・一覧行(40px)には影響しない */
-  #book-bar .book-sel,
-  #book-bar .book-other input[type=time],
-  #book-bar .book-other button { min-height: 28px; }
-  /* 15章 ステップ24(2026-09-14): 🌙(休む)にした枠に予約時刻が残っているときの注意文(一覧行の直下)。
-     ふだんは display:none で高さゼロ。白黒でも分かるよう、文字+左端の太い縦線+枠線で伝える(色は補助)。
-     今日の行(暗い背景)でも読めるよう、背景と文字色を自分で持つ */
+  .book-other input[type=time] { min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface); font-size: 16px; }
+  .book-other button { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); font-size: 13px; font-weight: 600; }
+  #book-bar { display: none; }
+  #book-bar.show { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 0 16px 12px; }
+  #book-bar .book-item { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
+  #book-bar .book-slot { font-size: 12px; color: var(--ink-2); }
   .book-rest-note { display: none; flex: 0 0 100%; }
-  .book-rest-note.show {
-    display: block; margin-top: 2px; padding: 4px 8px;
-    background: #fff6e0; color: #4a3d1c; border: 1px solid #b8a36a; border-left: 4px solid #4a3d1c;
-    border-radius: 6px; font-size: 11px; line-height: 1.5;
-  }
-  .book-rest-note div + div { margin-top: 4px; padding-top: 4px; border-top: 1px dashed #b8a36a; }   /* 2枠ぶん出るときの区切り(線の形で分かる) */
+  .book-rest-note.show { display: block; }
+  .book-rest-note div + div { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 
-  /* 済: 小さい状態から「ぐわっと」大きく育って現れ、最後に等倍へ落ち着く */
-  @keyframes rec-stamp-pop {
-    0%   { transform: scale(.25) rotate(-16deg); opacity: .35; }
-    30%  { transform: scale(.85) rotate(-6deg);  opacity: 1; }
-    55%  { transform: scale(1.4) rotate(5deg); }
-    75%  { transform: scale(1.12) rotate(-2deg); }
-    90%  { transform: scale(.98) rotate(1deg); }
-    100% { transform: scale(1) rotate(0); }
-  }
-  .rec-btn.pop { animation: rec-stamp-pop .65s cubic-bezier(.22,.8,.3,1.2); }
+  /* 済: 弾む / 休み: ふわっと浮かぶ */
+  @keyframes rec-stamp-pop { 0% { transform: scale(.8); } 50% { transform: scale(1.15); } 100% { transform: scale(1); } }
+  .rec-btn.pop, .diet-stamp.pop { animation: rec-stamp-pop .4s cubic-bezier(.22,.8,.3,1.2); }
+  @keyframes rec-moon-rise { 0% { opacity: .25; transform: translateY(6px); } 100% { opacity: 1; transform: translateY(0); } }
+  .rec-btn.moon { animation: rec-moon-rise .6s ease-out; }
 
-  /* 済: 周囲にパッと弾ける粒(CSSのみ。疑似要素2つ+リングで簡易パーティクル) */
-  @keyframes rec-spark-ring {
-    0%   { opacity: .9; transform: scale(.4); border-width: 6px; }
-    100% { opacity: 0;  transform: scale(1.9); border-width: 0; }
-  }
-  .rec-btn.pop::after {
-    content: '';
-    position: absolute;
-    inset: -4px;
-    border-radius: 12px;
-    border: 3px solid #66bb6a;
-    /* 文字が大きく育ちきるタイミング(0.25秒あたり)で弾ける */
-    animation: rec-spark-ring .4s ease-out .25s forwards;
-    opacity: 0;
-    pointer-events: none;
-  }
-  @keyframes rec-spark-dots {
-    0%   { opacity: 1; transform: scale(.2); }
-    100% { opacity: 0; transform: scale(1.6); }
-  }
-  .rec-btn.pop::before {
-    content: '';
-    position: absolute;
-    left: 50%; top: 50%;
-    width: 6px; height: 6px;
-    margin: -3px 0 0 -3px;
-    border-radius: 50%;
-    background: transparent;
-    /* 6方向に飛ぶ粒を box-shadow で表現(画像素材なし) */
-    box-shadow:
-      0 -22px 0 0 #43a047, 19px -11px 0 0 #7cb342, 19px 11px 0 0 #43a047,
-      0 22px 0 0 #7cb342, -19px 11px 0 0 #43a047, -19px -11px 0 0 #7cb342;
-    animation: rec-spark-dots .4s ease-out .25s forwards;
-    opacity: 0;
-    pointer-events: none;
-  }
+  /* ===== 筋トレ記録(運動予定シートの上に重なる) ===== */
+  .mex-group { --h: 35; margin: 0 0 12px; }
+  .mex-group-head { margin-bottom: 8px; padding-left: 8px; border-left: 6px solid hsl(var(--h) 50% 50%); font-size: 13px; font-weight: 700; line-height: 1.3; }
+  .mex-btn-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mex-group .mex-btn { flex: 0 0 auto; min-height: 44px; padding: 4px 12px; text-align: left; border-radius: var(--radius-m); font-size: 13px; line-height: 1.35;
+    border: 1px solid hsl(var(--h) 45% var(--bdl, 40%)); background: hsl(var(--h) 45% var(--bgl, 14%)); color: var(--ink); }
+  .mex-btn .mex-part { display: block; font-size: 11px; opacity: .85; }
+  .mex-group .mex-btn.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); font-weight: 600; }
+  .mex-group .mex-btn.on .mex-part { font-weight: 400; }
+  .mex-picker-area { display: none; padding: 16px; margin-top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); }
+  .mex-picker-area.show { display: block; }
+  .mex-prev-note { padding: 8px 12px; border-radius: var(--radius-s); background: var(--surface-2); font-size: 12px; color: var(--ink-2); }
+  .mex-prev-head { font-weight: 700; color: var(--ink); }
+  .mex-prev-set.now { color: var(--ink); font-weight: 700; }
+  .mex-prev-set.now::before { content: '→ '; }
+  .mex-next-set { margin-top: 4px; color: var(--primary); font-weight: 700; }
+  .mex-picker-row { display: flex; gap: 16px; justify-content: center; margin: 12px 0; }
+  .mex-picker-col { text-align: center; }
+  .mex-picker-label { margin-bottom: 4px; font-size: 12px; color: var(--ink-2); }
+  .wheel-picker { position: relative; width: 112px; height: 180px; overflow-y: scroll; scroll-snap-type: y mandatory; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
+  .wheel-item { height: 36px; line-height: 36px; text-align: center; scroll-snap-align: center; font-size: 15px; color: var(--ink-3); cursor: pointer; }
+  .wheel-item.wheel-center { color: var(--ink); font-weight: 700; font-size: 20px; }
+  .wheel-center-line { position: absolute; top: 50%; left: 0; right: 0; height: 36px; margin-top: -18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); pointer-events: none; }
+  .mex-timer { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 12px 0 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-m); }
+  .mex-timer .btn { width: auto; flex: 0 0 auto; margin: 0; }
+  .mex-timer-label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+  .mex-timer-time { min-width: 3.2em; text-align: center; font-size: 28px; font-weight: 700; line-height: 1.2; }
+  .mex-timer.running { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+  .mex-timer.done { border-color: var(--ok); background: var(--ok-soft); animation: mexTimerFlash .6s ease-in-out 4; }
+  .mex-timer.done .mex-timer-time { color: var(--ok); font-size: 20px; }
+  @keyframes mexTimerFlash { 50% { background: var(--surface); } }
+  .mex-timer-hint { text-align: center; }
+  .mex-log-list { padding: 4px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); }
+  .mex-log-list .hint { padding: 12px 4px; }
+  .mex-log-row { display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid var(--line); }
+  .mex-log-row:last-child { border-bottom: 0; }
+  .mex-log-row .bar { flex: 0 0 auto; width: 4px; height: 24px; border-radius: var(--radius-m); }
+  .mex-log-row .mlr-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mex-log-row .mlr-val { flex: 0 0 auto; color: var(--ink-2); }
 
-  /* 休む(🌙): ふわっと優しく浮かび上がり、淡く光る穏やかな演出 */
-  @keyframes rec-moon-rise {
-    0%   { opacity: .25; transform: translateY(7px) scale(.94); }
-    55%  { opacity: 1;   transform: translateY(-2px) scale(1.04); }
-    100% { opacity: 1;   transform: translateY(0) scale(1); }
-  }
-  @keyframes rec-moon-glow {
-    0%   { box-shadow: 0 0 0 0 rgba(126,134,201,.55); }
-    60%  { box-shadow: 0 0 14px 6px rgba(126,134,201,.30); }
-    100% { box-shadow: 0 0 0 0 rgba(126,134,201,0); }
-  }
-  .rec-btn.moon {
-    animation: rec-moon-rise .75s ease-out, rec-moon-glow 1.15s ease-out;
-  }
+  /* ===== 食事 ===== */
+  .diet-tabs { display: flex; gap: 4px; margin: 4px 0 16px; padding: 4px; border-radius: var(--radius-m); background: var(--surface-2); }
+  .diet-tab { flex: 1 1 0; min-height: 44px; border: 0; border-radius: var(--radius-s); background: none; font-size: 13px; color: var(--ink-2); }
+  .diet-tab.on { background: var(--primary); color: var(--primary-ink); font-weight: 700; }
+  .diet-date { margin: 0 4px 12px; font-size: 15px; font-weight: 600; }
+  .diet-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .diet-stat { padding: 12px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); text-align: center; }
+  .diet-stat .k { font-size: 11px; color: var(--ink-2); }
+  .diet-stat .v { font-size: 20px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+  .diet-stat .v small { font-size: 11px; font-weight: 400; margin-left: 2px; }
+  #diet-energy { margin: 0 4px 16px; }
+  .weight-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .weight-row input { flex: 1 1 auto; min-width: 0; width: auto; }
+  .weight-row .btn { width: auto; margin: 0; }
+  .meter-row + .meter-row { margin-top: 16px; }
+  .meter-head { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 13px; }
+  .meter-name { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+  .meter-bar { height: 8px; border-radius: var(--radius-m); background: var(--surface-2); overflow: hidden; }
+  .meter-fill { height: 100%; border-radius: var(--radius-m); background: var(--primary); transition: width .25s ease; }
+  .meter-row.is-done .meter-fill { background: var(--ok); }
+  .meter-row.is-done .meter-name { color: var(--ok); }
+  .meter-sub { margin-top: 4px; font-size: 12px; color: var(--ink-2); }
+  .diet-stamps { display: flex; flex-wrap: wrap; gap: 8px; }
+  .diet-stamps:not(:empty) { margin-top: 16px; }
+  .diet-stamp { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: var(--radius-m); background: var(--ok-soft); color: var(--ok); font-size: 12px; font-weight: 600; }
+  .diet-stamp.star { background: var(--ok); color: var(--primary-ink); }
+  .diet-remain-heading { margin: 0 4px 8px; font-size: 13px; font-weight: 600; }
+  .food-item { position: relative; display: flex; align-items: center; gap: 4px; margin-bottom: 12px; padding: 8px 8px 8px 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); }
+  .food-item.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+  .food-handle { flex: 0 0 auto; align-self: stretch; width: 36px; min-height: 44px; border: 0; background: none; color: var(--ink-3); font-size: 16px; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .food-item.dragging { opacity: .9; outline: 2px solid var(--primary); outline-offset: 2px; }
+  .food-main { flex: 1 1 auto; min-width: 0; }
+  .food-btn { display: block; width: 100%; border: 0; background: none; text-align: left; font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .food-btn .food-sub { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--ink-2); }
+  .food-grams { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .food-g { min-height: 36px; padding: 0 8px 0 0; border: 0; background: none; color: var(--primary); font-size: 12px; font-weight: 600; }
+  .gram-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface-2); font-size: 12px; }
+  .stepper { flex: 0 0 auto; display: flex; align-items: center; }
+  .stepper button { position: relative; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); font-size: 14px; }
+  .stepper button::after { content: ''; position: absolute; inset: -4px; }
+  .stepper button:active { background: var(--surface-2); }
+  .food-count { min-width: 32px; text-align: center; font-size: 15px; font-weight: 700; }
+  .graph-range { display: flex; gap: 8px; margin-bottom: 12px; }
+  .range-btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); font-size: 13px; }
+  .range-btn.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); font-weight: 600; }
+  #diet-graph { display: block; width: 100%; }
+  .habit-row { flex-wrap: nowrap; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .habit-label { flex: 1 1 auto; min-width: 0; }
+  .habit-auto-note { font-size: 11px; color: var(--ink-2); }
+  .diet-row { display: flex; align-items: center; gap: 4px; padding: 4px 0; }
+  .diet-row .dr-label { flex: 1 1 auto; min-width: 0; font-size: 13px; }
+  .diet-row .dr-value { font-size: 13px; font-weight: 600; text-align: right; }
+  .dr-auto { font-size: 11px; color: var(--ink-2); }
+  .dr-label .dr-auto { display: block; }
 
-  /* ===== 食事(ダイエット)=====
-     色は「未達=落ち着いた青 #3a6ea5 / 達成=金 #c9a227」の2色だけ。
-     赤・オレンジ・警告アイコンは使わない(罰しない設計。計画11-6) */
-  .diet-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-  .diet-tab {
-    flex: 1 1 0;
-    background: var(--cell-bg);
-    border: 1px solid #cfc7b5;
-    color: var(--ink);
-    border-radius: 8px;
-    min-height: 40px;
-    font-size: 13px;
-    cursor: pointer;
-  }
-  .diet-tab.on { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: bold; }
-  .diet-date { font-size: 14px; font-weight: bold; margin-bottom: 8px; }
-  .diet-card {
-    background: var(--cell-bg);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 10px 12px;
-    margin-bottom: 10px;
-  }
-  .weight-row { display: flex; align-items: center; gap: 8px; }
-  .weight-row input[type=number] {
-    flex: 1 1 auto;
-    min-width: 0;
-    border: 1px solid #bbb;
-    border-radius: 8px;
-    padding: 10px;
-    font-size: 16px;
-  }
-  .weight-unit { font-size: 13px; flex: 0 0 auto; }
-  .body-bmi { font-size: 13px; color: #6b6355; }        /* 区分名は淡い小さな文字(強調しない) */
-  .body-remain { font-size: 17px; font-weight: bold; margin: 4px 0; }
-  /* メーター */
-  .meter-row { margin: 8px 0; }
-  .meter-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; }
-  .meter-name { font-weight: bold; }
-  .meter-bar { height: 10px; background: #ece7db; border-radius: 5px; overflow: hidden; }
-  .meter-fill { height: 100%; background: #3a6ea5; border-radius: 5px; transition: width .25s ease; }
-  .meter-row.is-done .meter-fill { background: #c9a227; }
-  .meter-row.is-done .meter-name { color: #8a6d13; }
-  .meter-sub { font-size: 11px; color: #6b6355; margin-top: 2px; }
-  /* 祝福スタンプ */
-  .diet-stamps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 1px; }
-  .diet-stamp {
-    font-size: 12px;
-    background: #fff7dc;
-    border: 1px solid #c9a227;
-    color: #8a6d13;
-    border-radius: 14px;
-    padding: 5px 10px;
-  }
-  .diet-stamp.star { font-weight: bold; font-size: 13px; }
-  @keyframes diet-pop {
-    0%   { transform: scale(.3); opacity: .4; }
-    55%  { transform: scale(1.3); opacity: 1; }
-    75%  { transform: scale(.95); }
-    100% { transform: scale(1); }
-  }
-  .diet-stamp.pop { animation: diet-pop .6s cubic-bezier(.22,.8,.3,1.2); }
-  /* 食品ボタン */
-  .food-item { margin-bottom: 8px; position: relative; padding-left: 40px; }
-  /* 並べ替えのつまみ(2026-12-24)。ここを押したまま上下に動かす。ほかの場所は今までどおり画面のスクロール */
-  .food-handle {
-    position: absolute; left: 0; top: 0; width: 36px; height: 100%; min-height: 44px;
-    border: 0; background: none; color: #8a8577; font-size: 20px; line-height: 1; padding: 0;
-    cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
-  }
-  .food-item.dragging { opacity: .85; outline: 2px solid var(--navy); outline-offset: 2px; border-radius: 10px; }
-  .food-item.dragging .food-handle { color: var(--navy); cursor: grabbing; }
-  .food-btn {
-    position: relative;
-    display: block;
-    width: 100%;
-    text-align: left;
-    background: var(--cell-bg);
-    border: 2px solid #c9c1b0;
-    color: var(--ink);
-    border-radius: 10px;
-    padding: 10px 66px 10px 12px;
-    min-height: 48px;
-    font-size: 14px;
-    cursor: pointer;
-  }
-  .food-btn.on { background: var(--navy); border-color: var(--navy); color: #fff; }
-  .food-btn .food-sub { display: block; font-size: 11px; opacity: .8; margin-top: 2px; }
-  .food-count {
-    position: absolute;
-    right: 40px; top: 50%;
-    transform: translateY(-50%);
-    background: #fff; color: var(--navy);
-    border-radius: 12px;
-    min-width: 24px;
-    padding: 2px 6px;
-    font-size: 12px;
-    font-weight: bold;
-    text-align: center;
-  }
-  .food-x, .food-g {
-    position: absolute;
-    right: 6px;
-    background: transparent;
-    border: 1px solid currentColor;
-    color: inherit;
-    border-radius: 6px;
-    width: 28px;
-    min-height: 22px;
-    font-size: 11px;
-    cursor: pointer;
-    padding: 0;
-  }
-  .food-x { top: 6px; }
-  .food-g { bottom: 6px; }
-  .food-gram-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-  .gram-chip {
-    font-size: 11px;
-    background: #eef0fb;
-    border: 1px solid #6b74b8;
-    color: #3f4790;
-    border-radius: 10px;
-    padding: 4px 8px;
-    min-height: 28px;
-    cursor: pointer;
-  }
-  /* グラフ */
-  .graph-range { display: flex; gap: 6px; margin-bottom: 8px; }
-  .range-btn {
-    background: var(--cell-bg);
-    border: 1px solid #cfc7b5;
-    color: var(--ink);
-    border-radius: 8px;
-    padding: 0 12px;
-    min-height: 36px;
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .range-btn.on { background: var(--navy); color: #fff; border-color: var(--navy); }
-  #diet-graph { width: 100%; display: block; background: var(--cell-bg); border: 1px solid var(--line); border-radius: 8px; }
-  /* 設定の行 */
-  .habit-row { padding: 4px 0; border-bottom: 1px solid var(--line); }
-  .habit-label { flex: 1 1 auto; min-width: 0; font-size: 13px; }
-  .habit-auto-note { font-size: 10px; color: #6f6a5c; margin-left: 4px; }
-  .diet-remain-heading { font-size: 12px; font-weight: bold; color: #7a6a4a; margin: 8px 0 2px; }
-  .diet-remain-est { margin: -4px 0 6px; }
-  .diet-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; flex-wrap: wrap; }
-  .diet-row .dr-label { flex: 1 1 auto; font-size: 13px; min-width: 0; }
-  .diet-row .dr-value { font-size: 13px; font-weight: bold; }
-  .diet-row button {
-    background: #fff;
-    border: 1px solid #c9c1b0;
-    color: var(--navy);
-    border-radius: 6px;
-    padding: 0 10px;
-    min-height: 40px;
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .diet-row button.dr-del { color: #b71c1c; border-color: #d8a5a5; }
-  .dr-auto { font-size: 10px; color: #8a8577; }
+  /* ===== お知らせ ===== */
+  #toast { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 72px); left: 50%; transform: translateX(-50%); z-index: 30; display: none; width: max-content; max-width: 86%; padding: 12px 16px; border-radius: var(--radius-m); border: 1px solid var(--primary); background: var(--surface-2); color: var(--ink); font-size: 13px; text-align: center; }
+  /* 本人が閉じるまで消えないお知らせ(保存に失敗したときなど) */
+  #save-warn { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 128px); left: 50%; transform: translateX(-50%); z-index: 40; display: none; width: 86%; max-width: 420px; padding: 16px; border: 2px solid var(--danger); border-radius: var(--radius-m); background: var(--surface); font-size: 13px; line-height: 1.6; }
+  #save-warn .ic { color: var(--danger); }
+  #save-warn button { display: block; margin: 8px 0 0 auto; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); font-weight: 600; }
 
-  /* トースト */
-  #toast {
-    position: fixed;
-    bottom: 90px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(30,30,30,.9);
-    color: #fff;
-    border-radius: 20px;
-    padding: 10px 18px;
-    font-size: 13px;
-    z-index: 30;
-    display: none;
-    max-width: 86%;
-    text-align: center;
+  /* ===== 幅の狭い端末 ===== */
+  @media (max-width: 360px) {
+    main { padding-left: 8px; padding-right: 8px; }
+    .cell { padding: 2px 2px 1px; aspect-ratio: 1 / 1.5; }
+    .cell-more { right: 2px; font-size: 10px; }
+    .cell.today .num { width: 18px; }
+    .cell-item { font-size: 10px; line-height: 12px; }
+    .cell-ex .when { display: none; }
+    .rec-label { min-width: 60px; }
   }
-
-  /* 消えないお知らせ(2026-10-03 小問題2)。
-     「保存できなかった」は見逃すと困るので、2.6秒で消えるトーストとは別の帯にして、
-     本人が「閉じる」を押すまで出しっぱなしにする。
-     白黒表示でも分かるように、色ではなく ⚠ と文字と太い枠で伝える */
-  #save-warn {
-    position: fixed;
-    bottom: 140px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: #fff;
-    color: #000;
-    border: 2px solid #000;
-    border-radius: 10px;
-    padding: 10px 12px;
-    font-size: 13px;
-    line-height: 1.6;
-    z-index: 40;
-    display: none;
-    /* left:50% の位置から広がるので、幅を決めないとスマホで細長くなる。
-       幅を指定して画面中央に置く */
-    width: 86%;
-    max-width: 420px;
-    box-sizing: border-box;
-    text-align: left;
-    box-shadow: 0 2px 8px rgba(0,0,0,.35);
+  /* ===== パソコン: 左にカレンダー、右に選択日の詳細 ===== */
+  @media (min-width: 860px) {
+    #app { max-width: 1040px; }
+    header { padding: 16px 24px 8px; }
+    header .ym { flex: 0 0 auto; margin-right: 8px; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto 1fr; gap: 0 24px; align-items: start; padding: 0 24px 24px; }
+    .name-banner { grid-column: 1 / -1; }
+    .cal-col { grid-column: 1; grid-row: 2; }
+    #day-card { grid-column: 2; grid-row: 2; margin-top: 24px; }
+    #grid .cell { aspect-ratio: 1 / .95; padding: 6px 8px; }
+    #stamp-chip-row { flex-wrap: wrap; padding-right: 12px; }
+    .chip-scroll::after { display: none; }
+    nav { position: absolute; top: 16px; right: 24px; display: flex; gap: 4px; padding: 0; border: 0; background: none; }
+    nav button { min-width: 56px; min-height: 48px; border-radius: var(--radius-m); }
   }
-  #save-warn button {
-    display: block;
-    margin: 8px 0 0 auto;
-    font-size: 12px;
-    padding: 4px 14px;
-    background: #fff;
-    color: #000;
-    border: 1px solid #000;
-    border-radius: 6px;
-    cursor: pointer;
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 </style>
 </head>
 <body>
 
+<!-- UIアイコン: Lucide(https://lucide.dev)ISC License, Copyright (c) 2026 Lucide Icons and Contributors -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bike" viewBox="0 0 24 24"><path d="M12 17.5v-2.672a2 2 0 0 0-.586-1.414l-2.006-2.006a.5.5 0 0 1 .053-.754l3.116-2.337a.5.5 0 0 1 .716.123l1.113 1.67a2 2 0 0 0 1.664.89H17"/><circle cx="16" cy="5" r="1" fill="currentColor"/><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></symbol>
+  <symbol id="i-clipboard-list" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol>
+  <symbol id="i-clipboard-paste" viewBox="0 0 24 24"><path d="M12 14h8"/><path d="M16 4h2a2 2 0 0 1 2 2v2.37"/><path d="m17 17 3-3-3-3"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37"/><rect x="8" y="2" width="8" height="4" rx="1"/></symbol>
+  <symbol id="i-cloud-download" viewBox="0 0 24 24"><path d="M12 21v-8"/><path d="M5 16.748A7 7 0 1 1 15.71 9h1.79a4.5 4.5 0 0 1 1.5 8.742"/><path d="m9 18 3 3 3-3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-dumbbell" viewBox="0 0 24 24"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/></symbol>
+  <symbol id="i-grip-vertical" viewBox="0 0 24 24"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+  <symbol id="i-scan-search" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-square-pen" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></symbol>
+  <symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-utensils" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+</svg>
+
+<div id="app">
 <header>
-  <button id="prev" aria-label="前の月">◀</button>
-  <div class="ym"><span class="y" id="ym-y">2026年</span><span class="m" id="ym-m">7月</span></div>
-  <button id="next" aria-label="次の月">▶</button>
+  <div class="ym"><h1 class="m" id="ym-m">7月</h1><span class="y" id="ym-y">2026年</span></div>
+  <button class="icon-btn" id="prev" aria-label="前の月"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
+  <button class="icon-btn" id="next" aria-label="次の月"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
   <button class="today-btn" id="today-btn">今日</button>
 </header>
 
-<div class="weekdays">
-  <div>月</div><div>火</div><div>水</div><div>木</div><div>金</div>
-  <div class="sat">土</div><div class="sun">日</div>
-</div>
+<main>
+  <!-- 名前が未登録のときだけ出す案内(出し入れは updateNameBanner) -->
+  <div class="name-banner" id="name-banner">
+    <span>シフト表の自分の名前を登録すると取り込みが使えます</span>
+    <button id="name-banner-btn">登録する</button>
+  </div>
 
-<!-- 13章(2026-08-24): 筋トレの間隔があいたときだけ1行出る知らせ。ふだんは高さゼロで見えない -->
-<div class="muscle-gap-note" id="muscle-gap-note"></div>
+  <div class="cal-col">
+    <div class="weekdays">
+      <div>月</div><div>火</div><div>水</div><div>木</div><div>金</div>
+      <div class="sat">土</div><div class="sun">日</div>
+    </div>
+    <!-- 13章(2026-08-24): 筋トレの間隔があいたときだけ1行出る知らせ。ふだんは高さゼロで見えない -->
+    <div class="muscle-gap-note" id="muscle-gap-note"></div>
+    <div class="cal-card"><div id="grid"></div></div>
+  </div>
 
-<div id="grid"></div>
+  <section class="card" id="day-card" aria-label="選択した日の詳細">
+    <div id="di-bar">
+      <span class="di-date" id="di-date">--</span>
+      <!-- 15章 ステップ25: 予約欄の開閉ボタン。条件外の日は display:none -->
+      <button class="pill-btn" id="di-book-btn" aria-expanded="false" aria-controls="book-bar" style="display:none"></button>
+      <!-- 20章(2026-10-03): 機械チェックの「終わった」ボタン。対象日だけ出す -->
+      <button class="pill-btn" id="di-kikai-btn" aria-label="機械チェックを終わったことにする" style="display:none"></button>
+      <button class="pill-btn" id="di-note-btn" aria-label="この日のメモを書く"></button>
+      <span class="di-info" id="di-info"></span>
+    </div>
+    <!-- 15章(2026-09-14): 選択中の日の予約時刻。「予約」を押したときだけ .show(それ以外は高さゼロ) -->
+    <div id="book-bar"></div>
+    <div id="chip-area">
+      <div class="chip-scroll"><div id="stamp-chip-row"></div></div>
+      <button class="icon-btn" id="edit-stamps-btn" aria-label="スタンプを編集する"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+    </div>
+  </section>
+</main>
 
-<div id="di-bar">
-  <span class="di-date" id="di-date">--</span>
-  <span class="di-info" id="di-info"></span>
-  <!-- 15章 ステップ25(2026-09-14 B案): 予約欄の開閉ボタン。条件外の日は display:none -->
-  <button id="di-book-btn" aria-expanded="false" aria-controls="book-bar" style="display:none">🎫予約▾</button>
-  <!-- 20章(2026-10-03): 機械チェックの「終わった」ボタン。対象日だけ出す(それ以外は display:none) -->
-  <button id="di-kikai-btn" aria-label="機械チェックを終わったことにする" style="display:none">🔧済</button>
-  <button id="di-note-btn" aria-label="この日のメモを書く">📝 メモ</button>
-</div>
-<!-- 15章(2026-09-14): 選択中の日の予約時刻。🎫予約▾ を押したときだけ .show(それ以外は高さゼロ) -->
-<div id="book-bar"></div>
-<div id="chip-area">
-  <div id="stamp-chip-row"></div>
-  <button id="edit-stamps-btn">編集</button>
-</div>
-
-<nav>
-  <button id="nav-import"><span class="ico">📥</span>AI取り込み</button>
-  <button id="nav-exercise"><span class="ico">💪</span>運動予定</button>
-  <button id="nav-diet"><span class="ico">🍽</span>食事</button>
-  <button id="nav-settings"><span class="ico">⚙️</span>設定・バックアップ</button>
+<nav aria-label="メニュー">
+  <button id="nav-import"><svg class="ic" aria-hidden="true"><use href="#i-cloud-download"/></svg>取り込み</button>
+  <button id="nav-exercise"><svg class="ic" aria-hidden="true"><use href="#i-dumbbell"/></svg>運動</button>
+  <button id="nav-diet"><svg class="ic" aria-hidden="true"><use href="#i-utensils"/></svg>食事</button>
+  <button id="nav-settings"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>設定</button>
 </nav>
+</div>
 
 <!-- ===== AI取り込みシート ===== -->
 <div class="sheet-back" data-close="import"></div>
 <div class="sheet" id="sheet-import">
-  <button class="close-x" data-close="import">✕</button>
-  <h2>📥 AI取り込み</h2>
-  <div class="step">① お願い文をコピーする</div>
-  <button class="btn" id="copy-prompt">AIへのお願い文をコピー</button>
-  <div class="step">② AI(Claude・Gemini など)にシフト表と一緒に送る</div>
-  <div class="hint">シフト表の Excel・PDF・写真(複数枚OK)と、①のお願い文を、いつも使っている AI(Claude・Gemini など)にそのまま送ってください。</div>
-  <div class="step">③ 返ってきた返事をここに貼る</div>
-  <textarea id="import-text" placeholder="AI の返事をまるごと貼り付けてOK(コードが2個あっても取り込めます)"></textarea>
-  <button class="btn" id="do-import">取り込み</button>
-  <div class="result-box" id="import-result"></div>
+  <div class="sheet-head">
+    <div class="sheet-handle-touch"><span class="sheet-handle-bar"></span></div>
+    <div class="sheet-title"><h2>AI取り込み</h2><button class="icon-btn close-x" data-close="import" aria-label="閉じる"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  </div>
+  <div class="card">
+    <div class="step-head"><span class="step-no">1</span>お願い文をコピーする</div>
+    <button class="btn sub" id="copy-prompt"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>AIへのお願い文をコピー</button>
+  </div>
+  <div class="card">
+    <div class="step-head"><span class="step-no">2</span>AIにシフト表と一緒に送る</div>
+    <div class="hint" style="margin:0;">シフト表の Excel・PDF・写真(複数枚OK)と、1のお願い文を、いつも使っている AI(Claude・Gemini など)にそのまま送ってください。</div>
+  </div>
+  <div class="card">
+    <div class="step-head"><span class="step-no">3</span>返ってきた返事を貼って取り込む</div>
+    <label class="field-label" for="import-text"><svg class="ic" aria-hidden="true"><use href="#i-clipboard-paste"/></svg> AIの返事</label>
+    <textarea id="import-text" placeholder="AI の返事をまるごと貼り付けてOK(コードが2個あっても取り込めます)"></textarea>
+    <button class="btn" id="do-import"><svg class="ic" aria-hidden="true"><use href="#i-scan-search"/></svg>取り込み</button>
+    <div class="result-box" id="import-result"></div>
+  </div>
 </div>
 
 <!-- ===== 運動予定シート ===== -->
 <div class="sheet-back" data-close="exercise"></div>
 <div class="sheet" id="sheet-exercise">
-  <div class="sheet-handle"><div class="sheet-handle-touch"><span class="sheet-handle-bar"></span></div></div>
-  <button class="close-x" data-close="exercise">✕</button>
-  <h2>💪 運動予定</h2>
-  <div class="ex-month-bar">
-    <button class="ex-nav-btn" id="ex-prev" aria-label="前の月">◀</button>
-    <span class="ex-month" id="ex-month">--</span>
-    <button class="ex-nav-btn" id="ex-next" aria-label="次の月">▶</button>
+  <div class="sheet-head">
+    <div class="sheet-handle-touch"><span class="sheet-handle-bar"></span></div>
+    <div class="sheet-title">
+      <h2>運動予定</h2>
+      <button class="icon-btn" id="ex-prev" aria-label="前の月"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
+      <span class="ex-month" id="ex-month">--</span>
+      <button class="icon-btn" id="ex-next" aria-label="次の月"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+      <button class="icon-btn close-x" data-close="exercise" aria-label="閉じる"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
   </div>
 
   <div class="ex-count-box" id="ex-feel-box">
@@ -1310,8 +586,7 @@
   <div class="ex-count-line ex-muscle-line">筋トレ: <span id="ex-muscle-count">まだ記録がありません</span> <span class="ex-rest-note" id="ex-muscle-rest"></span></div>
   <div class="ex-orphan-note" id="ex-orphan-note"></div>
 
-  <!-- ===== 昨日・今日の予定(2026-08-12 追加、2026-08-13 昨日・今日に変更。運動予定一覧の上に出して、
-       予定を見るためにカレンダーまで戻らなくて済むように。2026-09-14: この上にあった旧「明日の準備」欄は計画.md 17章で廃止) ===== -->
+  <!-- 日ごとの予定(上下に動かして見る)と、次にやる部位 -->
   <div class="sch-dial" id="schedule-dial" aria-label="日ごとの予定(上下に動かすと前後の日が見えます)"></div>
   <div id="muscle-part-panel"></div>
 
@@ -1321,9 +596,10 @@
 <!-- ===== 食事シート(ダイエット・食事管理。計画.md 11章) ===== -->
 <div class="sheet-back" data-close="diet"></div>
 <div class="sheet" id="sheet-diet">
-  <div class="sheet-handle"><div class="sheet-handle-touch"><span class="sheet-handle-bar"></span></div></div>
-  <button class="close-x" data-close="diet">✕</button>
-  <h2>🍽 食事</h2>
+  <div class="sheet-head">
+    <div class="sheet-handle-touch"><span class="sheet-handle-bar"></span></div>
+    <div class="sheet-title"><h2>食事</h2><button class="icon-btn close-x" data-close="diet" aria-label="閉じる"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  </div>
   <div class="diet-tabs">
     <button class="diet-tab on" data-dtab="today">今日</button>
     <button class="diet-tab" data-dtab="review">ふりかえり</button>
@@ -1334,128 +610,158 @@
   <div class="diet-pane" id="dpane-today">
     <div class="diet-date" id="diet-date">--</div>
 
-    <div class="diet-card">
-      <div class="step" style="margin-top:0;">体重</div>
+    <div class="diet-stats" id="diet-body-card">
+      <div class="diet-stat"><div class="k">BMI</div><div class="v" id="diet-bmi">--</div><div class="k" id="diet-bmi-cat"></div></div>
+      <div class="diet-stat"><div class="k">目標まで</div><div class="v" id="diet-remain">--</div><div class="k" id="diet-goal"></div></div>
+      <div class="diet-stat"><div class="k">1日の消費目安</div><div class="v" id="diet-tdee">--</div><div class="k">kcal</div></div>
+    </div>
+    <div class="hint" id="diet-energy"></div>
+
+    <div class="card">
+      <label class="field-label" for="diet-weight">体重(kg)</label>
       <div class="weight-row">
         <input type="number" id="diet-weight" step="0.1" min="20" max="300" inputmode="decimal">
-        <span class="weight-unit">kg</span>
-        <button class="btn small" id="diet-weight-save" style="width:auto;margin:0;">記録</button>
+        <button class="btn small" id="diet-weight-save">記録</button>
       </div>
-      <div class="hint" id="diet-weight-prev"></div>
-    </div>
-
-    <div class="diet-card" id="diet-body-card">
-      <div class="body-bmi" id="diet-bmi">--</div>
-      <div class="body-remain" id="diet-remain">--</div>
-      <div class="hint" id="diet-energy"></div>
+      <div class="hint" id="diet-weight-prev" style="margin:0;"></div>
     </div>
 
     <div class="step">今日のメーター</div>
-    <div id="diet-meters"></div>
-    <div class="diet-stamps" id="diet-stamps"></div>
+    <div class="card">
+      <div id="diet-meters"></div>
+      <div class="diet-stamps" id="diet-stamps"></div>
+    </div>
 
     <div class="step">今日食べたもの</div>
-    <div class="hint">ボタンを押すと1つずつ増えます。右上の ✕ で0に戻ります。「g」でグラム入力もできます。左の ≡ を押したまま上下に動かすと並べ替えられます。</div>
+    <div class="hint" style="margin:0 4px 12px;">＋で1つずつ増え、−で減ります。「グラムで入力」もできます。左のつまみを押したまま上下に動かすと並べ替えられます。</div>
     <div id="diet-foods"></div>
-    <button class="btn sub small" id="diet-goto-foods">+ 食品を追加・編集する</button>
+    <button class="btn sub small" id="diet-goto-foods"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>食品を追加・編集する</button>
 
     <div class="step">今日の習慣</div>
-    <div id="diet-habits"></div>
-    <button class="btn sub small" id="diet-goto-habits">+ 習慣を追加・編集する</button>
+    <div class="card" id="diet-habits"></div>
+    <button class="btn sub small" id="diet-goto-habits"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>習慣を追加・編集する</button>
   </div>
 
   <!-- タブ2: ふりかえり -->
   <div class="diet-pane" id="dpane-review" style="display:none;">
-    <div class="step" style="margin-top:0;">体重グラフ</div>
-    <div class="graph-range">
-      <button class="range-btn on" data-range="30">30日</button>
-      <button class="range-btn" data-range="90">90日</button>
-      <button class="range-btn" data-range="all">ぜんぶ</button>
+    <div class="step first">体重グラフ</div>
+    <div class="card">
+      <div class="graph-range">
+        <button class="range-btn on" data-range="30">30日</button>
+        <button class="range-btn" data-range="90">90日</button>
+        <button class="range-btn" data-range="all">ぜんぶ</button>
+      </div>
+      <canvas id="diet-graph" height="200"></canvas>
+      <div class="hint" id="diet-graph-note" style="margin:0;"></div>
     </div>
-    <canvas id="diet-graph" height="200"></canvas>
-    <div class="hint" id="diet-graph-note"></div>
     <div class="step">今月のようす</div>
-    <div id="diet-month-summary"></div>
+    <div class="card" id="diet-month-summary"></div>
   </div>
 
   <!-- タブ3: 食品・設定 -->
   <div class="diet-pane" id="dpane-settings" style="display:none;">
     <div class="notice" id="diet-kcal-notice" style="display:none;"></div>
 
-    <div class="step" style="margin-top:0;">食品マスタ</div>
-    <div class="hint">実際のパッケージの数字に直せます。「1つぶんのグラム数」はグラム入力の換算に使います(HUELなら「何グラムで400kcalか」)。</div>
-    <div id="diet-food-list"></div>
-    <button class="btn sub small" id="diet-add-food">+ 食品を追加</button>
+    <div class="step first">食品マスタ</div>
+    <div class="card">
+      <div class="hint">実際のパッケージの数字に直せます。「1つぶんのグラム数」はグラム入力の換算に使います(HUELなら「何グラムで400kcalか」)。</div>
+      <div id="diet-food-list"></div>
+      <button class="btn sub small" id="diet-add-food"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>食品を追加</button>
+    </div>
 
     <div class="step">プロフィール</div>
-    <div id="diet-profile"></div>
+    <div class="card" id="diet-profile"></div>
 
     <div class="step">目標</div>
-    <div id="diet-goals"></div>
+    <div class="card" id="diet-goals"></div>
 
     <div class="step">今日の習慣(項目)</div>
-    <div class="hint">名前を変えても、これまでの記録はそのまま残ります。</div>
-    <div id="diet-habit-list"></div>
-    <button class="btn sub small" id="diet-add-habit">+ 習慣を追加</button>
+    <div class="card">
+      <div class="hint">名前を変えても、これまでの記録はそのまま残ります。</div>
+      <div id="diet-habit-list"></div>
+      <button class="btn sub small" id="diet-add-habit"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>習慣を追加</button>
+    </div>
   </div>
 </div>
 
 <!-- ===== 設定シート ===== -->
 <div class="sheet-back" data-close="settings"></div>
 <div class="sheet" id="sheet-settings">
-  <button class="close-x" data-close="settings">✕</button>
-  <h2>⚙️ 設定・バックアップ</h2>
+  <div class="sheet-head">
+    <div class="sheet-handle-touch"><span class="sheet-handle-bar"></span></div>
+    <div class="sheet-title"><h2>設定・バックアップ</h2><button class="icon-btn close-x" data-close="settings" aria-label="閉じる"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  </div>
 
-  <div class="step">シフト表上の自分の名前</div>
-  <div class="hint">シフト表は職場全員分の一覧なので、あなたの行を見つけるために使います。表に書かれている表記のまま入れてください。名前はこの端末の中だけに保存されます。</div>
-  <input type="text" id="user-name" placeholder="例: 山田">
-  <button class="btn small" id="save-name">名前を保存</button>
+  <div class="step first">自分の名前</div>
+  <div class="card">
+    <div class="hint">シフト表は職場全員分の一覧なので、あなたの行を見つけるために使います。表に書かれている表記のまま入れてください。名前はこの端末の中だけに保存されます。</div>
+    <label class="field-label" for="user-name">シフト表上の自分の名前</label>
+    <input type="text" id="user-name" placeholder="例: 山田">
+    <button class="btn" id="save-name">名前を保存</button>
+  </div>
 
   <div class="step">シフトの種類と色</div>
-  <div class="hint">取り込みで新しい種類(店舗名など)が来ると、自動でここに追加されます。</div>
-  <div class="type-list" id="type-list"></div>
+  <div class="card">
+    <div class="hint">取り込みで新しい種類(店舗名など)が来ると、自動でここに追加されます。</div>
+    <div class="type-list" id="type-list"></div>
+  </div>
 
   <div class="step">筋トレ種目</div>
-  <div class="hint">名前・部位はここで直せます(記録済みのデータはそのまま残ります)。種目そのものの追加・削除は今のところできません。</div>
-  <div id="muscle-ex-list"></div>
+  <div class="card">
+    <div class="hint">名前・部位はここで直せます(記録済みのデータはそのまま残ります)。種目そのものの追加・削除は今のところできません。</div>
+    <div id="muscle-ex-list"></div>
+  </div>
 
   <div class="step">スタンプの編集</div>
-  <div class="hint">名前を変えると、すでに押してある日のスタンプも新しい名前になります。</div>
-  <div id="stamp-def-list"></div>
-  <button class="btn sub small" id="add-stamp">+ スタンプを追加</button>
-  <button class="btn sub small" id="restore-default-stamps">最初から入っているスタンプを補充する</button>
-  <div class="hint">アプリに新しい初期スタンプが増えたときや、消したものを戻したいときに押してください。足りないものだけを追加し、今あるスタンプは変えません。</div>
+  <div class="card">
+    <div class="hint">名前を変えると、すでに押してある日のスタンプも新しい名前になります。</div>
+    <div id="stamp-def-list"></div>
+    <button class="btn sub small" id="add-stamp"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>スタンプを追加</button>
+    <button class="btn sub small" id="restore-default-stamps">最初から入っているスタンプを補充する</button>
+    <div class="hint" style="margin-top:8px;">アプリに新しい初期スタンプが増えたときや、消したものを戻したいときに押してください。足りないものだけを追加し、今あるスタンプは変えません。</div>
+  </div>
 
   <div class="step">繰り返し予定</div>
-  <div class="hint">毎月・毎週くり返す予定です。ONにした予定は、その日のカレンダーに自動で出ます(手で押すスタンプとは別です)。</div>
-  <div id="recurring-list"></div>
-  <button class="btn sub small" id="add-recurring">+ 繰り返し予定を追加</button>
+  <div class="card">
+    <div class="hint">毎月・毎週くり返す予定です。ONにした予定は、その日のカレンダーに自動で出ます(手で押すスタンプとは別です)。毎日の予定は、日付を押したときの詳細に出ます。</div>
+    <div id="recurring-list"></div>
+    <button class="btn sub small" id="add-recurring"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>繰り返し予定を追加</button>
+  </div>
 
   <div class="step">バックアップ</div>
-  <div class="notice">データはこのスマホのこのブラウザだけに保存されます。機種変更・履歴の削除で消えることがあるので、<b>月1回(シフト取り込みのついで)のバックアップをおすすめします。</b></div>
-  <!-- 15章 ステップ24(2026-09-14): PC↔スマホ共有は既存のバックアップをそのまま使う(15-2 決定7)。ボタンは増やさない -->
-  <div class="hint">PCとスマホの両方で使うときは、片方で「書き出し」→ テキストを自分の好きな方法で運ぶ → もう片方で「読み込み」。読み込みは上書きなので、最後に印を付けた側から書き出してください</div>
-  <button class="btn sub" id="backup-out">書き出し(テキストをコピー)</button>
-  <div class="step" style="margin-top:14px;">バックアップから復元</div>
-  <textarea id="backup-in" placeholder="書き出したテキストをここに貼り付け"></textarea>
-  <button class="btn sub" id="backup-restore">読み込み(復元)</button>
-  <div class="result-box" id="backup-result"></div>
+  <div class="card">
+    <div class="notice">データはこのスマホのこのブラウザだけに保存されます。機種変更・履歴の削除で消えることがあるので、<b>月1回(シフト取り込みのついで)のバックアップをおすすめします。</b></div>
+    <div class="hint">PCとスマホの両方で使うときは、片方で「書き出し」→ テキストを自分の好きな方法で運ぶ → もう片方で「読み込み」。読み込みは上書きなので、最後に印を付けた側から書き出してください</div>
+    <button class="btn sub" id="backup-out"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>書き出し(テキストをコピー)</button>
+    <label class="field-label" for="backup-in" style="margin-top:16px;">バックアップから復元</label>
+    <textarea id="backup-in" placeholder="書き出したテキストをここに貼り付け"></textarea>
+    <button class="btn sub" id="backup-restore">読み込み(復元)</button>
+    <div class="result-box" id="backup-result"></div>
+  </div>
 
-  <div class="step" style="margin-top:14px;">全データを消す</div>
-  <div class="hint">シフト・スタンプ・名前・運動予定・メモ・食事や体重の記録をすべて消して最初の状態に戻します。消す前にバックアップの書き出しをおすすめします。</div>
-  <button class="btn small danger" id="reset-all">全データ消去(リセット)</button>
+  <div class="step danger">全データを消す</div>
+  <div class="card">
+    <div class="hint">シフト・スタンプ・名前・運動予定・メモ・食事や体重の記録をすべて消して最初の状態に戻します。消す前にバックアップの書き出しをおすすめします。</div>
+    <button class="btn danger" id="reset-all">全データ消去(リセット)</button>
+    <div id="reset-confirm">
+      <div class="hint">バックアップは取りましたか? 消すと元に戻せません。</div>
+      <button class="btn danger solid" id="reset-go">すべて消す</button>
+      <button class="btn sub" id="reset-cancel">やめる</button>
+    </div>
+  </div>
 
-  <!-- 2026-10-03(前回の問題7): スマホ単体で「どの版が入っているか」を確かめられるようにする。
-       中身は JavaScript の APP_BUILD から入れる(番号を2か所に書かない) -->
-  <div class="hint" id="build-note" style="margin-top:14px;"></div>
+  <!-- 2026-10-03(前回の問題7): どの版が入っているかの表示。中身は APP_BUILD から入れる -->
+  <div class="hint build-note" id="build-note"></div>
 </div>
 
 <!-- ===== 筋トレ記録シート(2026-08-13 追加。運動予定シートの上に重なるモーダル) ===== -->
 <div class="modal-back" id="mex-modal-back"></div>
 <div class="modal" id="mex-modal">
-  <button class="close-x" id="mex-close">✕</button>
-  <h3 id="mex-title">--</h3>
-  <div class="mex-btn-list" id="mex-btn-list"></div>
+  <div class="sheet-head">
+    <div class="sheet-handle-touch"><span class="sheet-handle-bar"></span></div>
+    <div class="sheet-title"><h3 id="mex-title">--</h3><button class="icon-btn close-x" id="mex-close" aria-label="閉じる"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  </div>
+  <div id="mex-btn-list"></div>
   <div class="mex-picker-area" id="mex-picker-area">
     <div class="mex-prev-note" id="mex-prev-note"></div>
     <div class="mex-picker-row">
@@ -1470,23 +776,22 @@
     </div>
     <button class="btn" id="mex-add-btn">追加</button>
     <div class="mex-timer" id="mex-timer">
-      <span class="mex-timer-label">⏱ 休憩</span>
+      <span class="mex-timer-label"><svg class="ic" aria-hidden="true"><use href="#i-timer"/></svg>休憩</span>
       <span class="mex-timer-time" id="mex-timer-time">1:00</span>
       <button class="btn sub small" id="mex-timer-btn">スタート</button>
     </div>
-    <div style="font-size:11px;color:#6b6355;text-align:center;margin:2px 0 8px;">「追加」を押すと休憩タイマーが自動で始まります</div>
+    <div class="hint mex-timer-hint">「追加」を押すと休憩タイマーが自動で始まります</div>
   </div>
   <div class="step">この記録の一覧</div>
   <div class="mex-log-list" id="mex-log-list"></div>
   <button class="btn sub small" id="mex-close-btn">閉じる</button>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 
-<!-- 消えないお知らせの帯(2026-10-03 小問題2)。トーストと場所を分けているので、
-     他のお知らせ(名前の案内など)に上書きされて読めなくなることがない -->
+<!-- 消えないお知らせの帯(2026-10-03 小問題2)。トーストと場所を分けているので上書きされない -->
 <div id="save-warn" role="alert">
-  <span id="save-warn-text"></span>
+  <svg class="ic" aria-hidden="true"><use href="#i-triangle-alert"/></svg> <span id="save-warn-text"></span>
   <button type="button" id="save-warn-close">閉じる</button>
 </div>
 
@@ -1497,7 +802,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-11';
+var APP_BUILD = '2026-12-24-12';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -1591,16 +896,6 @@ var KIKAI_DONE_LABEL = '機械チェック済';  /* 終わった日だけに使�
 /* この仕組みを付ける予定の名前(ここに無い名前は洗浄で捨てる)。
    🗓 在庫〆日・🚚 東邦発注・🐹 シムタの餌には付けない(20-1 のユーザー決定1) */
 var MONTHLY_DONE_LABELS = [KIKAI_LABEL];
-/* マスの絵文字は findStampDef → findRecurringDef で名前から探しているが、
-   '機械チェック済' はどちらにも無い名前なので、ここで絵文字を教える(20-3)。
-   ✓ は絵文字ではなく文字の ✓(U+2713)= 白黒でも形で読める。
-   22章(2026-10-03)の '明日は東邦発注(休み)' も同じ理由でここに並べる(表は1つだけ作る)。
-   ※ ここは TOHO_TOMORROW_WARN の定義より前なので、文字をそのまま書く(定数はまだ空のため) */
-var EXTRA_LABEL_ICONS = {
-  '機械チェック済': '🔧✓',               /* 20章 */
-  '明日は東邦発注(休み)': '⚠'          /* 22章。色ではなく三角の形で読める(白黒対応) */
-};
-
 /* 「その月は何日に終えたか」の洗浄(2026-10-03 追加。計画.md 20-2)。
    知らない名前のキーは捨て、月は YYYY-MM の形だけ、値は 1〜31 の整数だけ通す。
    この箱を持たない古い保存データ・古いバックアップは {} になる
@@ -2302,6 +1597,56 @@ migrateFoodOrder202612();
 
 /* ================= 便利関数 ================= */
 function $(id) { return document.getElementById(id); }
+
+/* ===== UIアイコン(2026-12-24 デザイン改定)=====
+   絵文字の代わりに Lucide の線画を使う(中身は <body> 先頭の <symbol>)。
+   ユーザーが決めたスタンプ・繰り返し予定の絵文字は、データなのでそのまま文字で出す */
+function ic(name, cls) {
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'ic' + (cls ? ' ' + cls : ''));
+  svg.setAttribute('aria-hidden', 'true');
+  var use = document.createElementNS(NS, 'use');
+  use.setAttribute('href', '#i-' + name);
+  svg.appendChild(use);
+  return svg;
+}
+/* el の中身を items(文字かアイコン)に置き換える。文字は必ず文字としてだけ入れる(XSS対策)。空の項目は飛ばす */
+function put(el, items) {
+  el.textContent = '';
+  items.forEach(function (x) {
+    if (x === null || x === undefined || x === false || x === '') return;
+    el.appendChild(typeof x === 'object' ? x : document.createTextNode(String(x)));
+  });
+  return el;
+}
+/* アイコンだけのボタン。label は読み上げ用 */
+function iconButton(name, label, cls) {
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'icon-btn' + (cls ? ' ' + cls : '');
+  b.setAttribute('aria-label', label);
+  b.appendChild(ic(name));
+  return b;
+}
+/* シフト種別などの色の点。設定の色は白い紙向けの濃い色なので、暗い画面では同じ色相のまま明るくして出す
+   (保存してある色は変えない) */
+function colorDot(color) {
+  var d = document.createElement('span');
+  d.className = 'dot';
+  if (color) d.style.background = brightColor(color);
+  return d;
+}
+function brightColor(hex) {
+  var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return hex;
+  var r = parseInt(m[1], 16) / 255, g = parseInt(m[2], 16) / 255, b = parseInt(m[3], 16) / 255;
+  var max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, c = max - min;
+  if (l >= 0.62) return hex;
+  var h = !c ? 0 : max === r ? ((g - b) / c + 6) % 6 : max === g ? (b - r) / c + 2 : (r - g) / c + 4;
+  var sat = !c ? 0 : c / (1 - Math.abs(2 * l - 1));
+  return 'hsl(' + Math.round(h * 60) + ',' + Math.round(sat * 100) + '%,62%)';
+}
 
 function ymKey(y, m) { return y + '-' + (m < 10 ? '0' + m : '' + m); }
 
@@ -3403,8 +2748,9 @@ function resetResult(boxId, isError) {
   box.className = 'result-box show' + (isError ? ' error' : '');
   return box;
 }
-function addLine(box, text) {
+function addLine(box, text, icon) {
   if (box.childNodes.length) box.appendChild(document.createElement('br'));
+  if (icon) { box.appendChild(ic(icon)); text = ' ' + text; }
   box.appendChild(document.createTextNode(text));
 }
 
@@ -3430,23 +2776,6 @@ function ensureType(label) {
   return true;
 }
 
-/* シフト色から「白に寄せた淡色の帯」を作る。文字色はそのままで背景だけ薄く色づける。
-   不透明色にしているので、今日の黄色マスや前後月のマスでも帯の上の読みやすさが一定になる */
-function bandColor(hex, mix) {
-  if (typeof hex !== 'string') return null;
-  var h = hex.trim();
-  if (/^#[0-9a-fA-F]{3}$/.test(h)) {          /* #333 のような3桁も受け付ける */
-    h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
-  }
-  if (!/^#[0-9a-fA-F]{6}$/.test(h)) return null;
-  var base = [255, 253, 248];  /* --cell-bg #fffdf8(クリーム白) */
-  var r = parseInt(h.slice(1, 3), 16);
-  var g = parseInt(h.slice(3, 5), 16);
-  var b = parseInt(h.slice(5, 7), 16);
-  function mixc(c, i) { return Math.round(c * mix + base[i] * (1 - mix)); }
-  return 'rgb(' + mixc(r, 0) + ',' + mixc(g, 1) + ',' + mixc(b, 2) + ')';
-}
-
 function typeColor(label) {
   if (label === UNKNOWN_LABEL) return UNKNOWN_COLOR;
   var t = findType(label);
@@ -3460,7 +2789,7 @@ function typeColor(label) {
 function showSaveWarning(msg) {
   var el = $('save-warn');
   if (!el) return;
-  $('save-warn-text').textContent = '⚠ ' + msg;
+  $('save-warn-text').textContent = msg;
   el.style.display = 'block';
 }
 (function () {
@@ -3500,83 +2829,10 @@ function copyText(text, okMsg) {
   }
 }
 
-/* カレンダーのマス下部に出す運動予定の1行を作る。予定が無ければ null
-   ・フィールサイクル: 「🚴2」のように予定回数を出す(0回の日は出さない)
-   ・筋トレ予定日: 「💪」
-   ・記録済みなら状態を添える(全部済=✓ / 休むを含む=🌙) */
-/* マスの幅に収まる中で「いちばん言葉が多い」書き方を選ぶ。
-   候補は「言葉つき」から順に並べ、収まらなければ短い書き方へ落とす */
-var exTextProbe = null, exTextCache = {};
-function measureCellText(text) {
-  if (exTextCache.hasOwnProperty(text)) return exTextCache[text];
-  if (!exTextProbe) {
-    exTextProbe = document.createElement('span');
-    /* マス下部の1行(.cell-ex / .cell-stamps)と同じ文字設定で幅を測る */
-    exTextProbe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;' +
-      'font-size:9px;letter-spacing:-0.5px;left:-9999px;top:0;';
-    document.body.appendChild(exTextProbe);
-  }
-  exTextProbe.textContent = text;
-  var w = exTextProbe.getBoundingClientRect().width;
-  exTextCache[text] = w;
-  return w;
-}
-function textFitsWidth(text, maxW) {
-  return measureCellText(text) <= maxW;
-}
-function pickFitting(cands, maxW) {
-  for (var i = 0; i < cands.length; i++) {
-    if (textFitsWidth(cands[i], maxW)) return cands[i];
-  }
-  return cands[cands.length - 1];
-}
-
-/* マスに出すスタンプの文字を作る(2026-07-28 改定)。
-   ★ 押したスタンプは必ず全部出す。「+3」のような件数だけの省略はしない。
-   ★ 幅が足りないときは「絵文字を残して名前を落とす」方向に段階を下げる
-      (⚠️のように絵文字のほうが一目で伝わるため)。
-   1行に入らなければ2行に折り返して、それでも全部出す */
-function buildStampCellText(names, maxW) {
-  if (!names.length) return { text: '', lines: 1 };
-  var budget = maxW - 1;   /* 1px の余裕を見て切れを防ぐ */
-
-  function icon(name) {
-    /* 20章(2026-10-03): '機械チェック済' のように定義に無い表示用の名前はここで絵文字を引く */
-    if (EXTRA_LABEL_ICONS[name]) return EXTRA_LABEL_ICONS[name];
-    var def = findStampDef(name);
-    if (def && def.icon) return def.icon;
-    var rec = findRecurringDef(name);   /* 繰り返し予定の絵文字も使う */
-    return rec && rec.icon ? rec.icon : '';
-  }
-  function head(name, n) {
-    var chars = Array.from ? Array.from(name) : name.split('');
-    return chars.slice(0, n).join('');
-  }
-  /* 表記の段階(情報が多い順)。絵文字は最後まで残し、名前のほうを削っていく */
-  var styles = [
-    function (name) { return icon(name) + name; },          /* 🙏希望休 */
-    function (name) { return icon(name) + head(name, 2); },  /* 🙏希望 */
-    function (name) { return icon(name) + head(name, 1); },  /* 🙏希 */
-    function (name) { return icon(name) || head(name, 1); }  /* 🙏(絵文字だけ) */
-  ];
-
-  /* 1行に全部入る書き方を探す */
-  for (var s = 0; s < styles.length; s++) {
-    var text = names.map(styles[s]).join(' ');
-    if (textFitsWidth(text, budget)) return { text: text, lines: 1 };
-  }
-  /* 1行に入らないときは絵文字だけにして折り返す。
-     必要な行数を先に数えて、行数が増えるほど文字を小さくし、必ずマス内に収める */
-  var iconsOnly = names.map(styles[3]).join('');
-  var w = measureCellText(iconsOnly);
-  var lines = Math.max(1, Math.ceil(w / Math.max(8, budget)));
-  return { text: iconsOnly, lines: lines };
-}
-
 /* 15章 ステップ22(2026-09-14): マスの運動予定の行に出す「枠ごとの予約時刻」の文字(読むだけ)。
    予約済みの枠 → 時刻、未予約の枠 → 従来の「朝/晩」、⤴の3本目で未予約 → 何も足さない(⤴の印だけ)。
    予約が1本も無ければ null(呼び出し側は従来の feelSlotsLabel をそのまま使う)。
-   予定外の印(idx >= res.count)はマスには出さない。太字にはしない(measureCellText の幅計測とずれるため) */
+   予定外の印(idx >= res.count)はマスには出さない。*/
 function bookedSlotsText(ym, d, res) {
   var slots = (res && res.slots) || [];
   var count = (res && res.count) || 0;
@@ -3590,131 +2846,62 @@ function bookedSlotsText(ym, d, res) {
   return { text: parts.join('·'), n: nBooked };
 }
 
-function buildCellExerciseLine(ym, d, shEntry, maxW, stampNames) {
+/* マス下部の運動の行を作る。出すものが無ければ null(2026-12-24 デザイン改定)。
+   ・できた日: 塗りの丸角のしるし(2回以上なら回数も)
+   ・これからの日: 線だけのしるし。フィールは「朝」「朝/晩」か、予約した時刻
+   ・過ぎた日は、行った・やった日だけ出す。🌙(休み)にした枠は出さない */
+function buildCellExerciseLine(ym, d, shEntry) {
   var closure = state.exercise.closureDays[ym] || [];
   var ds = dateStrOf(cur.y, cur.m, d);
-  var plan = computeFeelcycleBoostPlan(ym); /* 14章: 不足分の自動割り振り */
-  var res = getFeelcycleCountBoosted(ds, shEntry, closure.indexOf(String(d)) >= 0, plan);
-
   var isPast = ds < todayDateStr();
-  var extraN = getExtraCount(ym, d);
-  var feelMark = '', feelMarkShort = '', hasFeel = res.count > 0 || extraN > 0;
-  if (hasFeel) {
-    var doneN = 0, restN = 0;
-    for (var i = 0; i < res.count; i++) {
-      var st = getFeelState(ym, d, i);
-      if (st === 'done') doneN++;
-      else if (st === 'rest') restN++;
-    }
-    doneN += extraN;   /* 予定外に行った回数も「済」として数える */
-    if (doneN > 0) { feelMark += '✓' + doneN; feelMarkShort += '✓'; }
-    if (restN > 0) { feelMark += '🌙'; feelMarkShort += '🌙'; }
-    /* 24章: U34で行かなかった過去の日は「消」(チケットが消えた)。🌙を付けた日も同じく消える */
-    if (doneN === 0 && isFeelTicketLost(ym, d, res)) {
-      feelMark = feelMark.replace('🌙', '') + '消'; feelMarkShort = feelMarkShort.replace('🌙', '') + '消';
-    }
-    /* 2026-12-24: 過ぎた日は、行った日だけ出す(行かなかった日の予定・🌙・「消」は出さない) */
-    if (doneN === 0 && (isPast || (res.count > 0 && restN >= res.count))) hasFeel = false;   /* 全部🌙にした日も出さない */
-    if (isPast) { feelMark = '✓' + (doneN > 1 ? doneN : ''); feelMarkShort = '✓'; }
-  }
-  var muscleDays = state.exercise.muscle[ym] || [];
-  var isMuscleScheduled = muscleDays.indexOf(String(d)) >= 0;
-  var muscleExtraN = getMuscleExtraCount(ym, d);
-  var didMuscle = didMuscleOn(ds);   /* 種目の記録・✓・臨時のどれかがある */
-  /* 2026-12-24: 過ぎた日は、やった日だけ出す */
-  var hasMuscle = didMuscle || (!isPast && isMuscleScheduled && getMuscleState(ym, d) !== 'rest');
-  var mMark = '';
-  if (hasMuscle) {
-    var mDoneN = muscleExtraN, mRestN = 0;   /* 臨時の筋トレ(💪+)も「済」として数える */
-    if (isMuscleScheduled) {
-      var ms = getMuscleState(ym, d);
-      if (ms === 'done') mDoneN++;
-      else if (ms === 'rest') mRestN++;
-    }
-    if (mDoneN > 0) mMark += '✓' + (mDoneN > 1 ? mDoneN : '');
-    else if (didMuscle) mMark += '✓';   /* 種目だけ記録して「済」を押していない日 */
-    if (mRestN > 0 && !didMuscle) mMark += '🌙';
-  }
-  var hasStamps = !!(stampNames && stampNames.length);
-  if (!hasFeel && !hasMuscle && !hasStamps) return null;
+  var res = getFeelcycleCountBoosted(ds, shEntry, closure.indexOf(String(d)) >= 0, computeFeelcycleBoostPlan(ym));
 
-  /* フィールサイクルは「朝晩」「朝2」「朝」のように、いつ行くかが分かる書き方にする。
-     予定外に行った回数(extra)は「+n」で後ろに足す(予定0回の日でも出る) */
-  var n = res.count + extraN, cands;
-  /* 15章 ステップ22: 予約した枠だけ「朝/晩」を時刻に置き換える(例 7:00·18:30 / 7:00·晩)。
-     予約が1本も無い日は bk = null で、従来の feelSlotsLabel そのまま(表示は1文字も変わらない) */
-  /* 過ぎた日は 🚴✓ だけ(朝・晩は予定なので、実績としては出さない) */
-  var bk = isPast ? null : bookedSlotsText(ym, d, res);
-  var slotTxt = isPast ? '' : bk ? bk.text : feelSlotsLabel(res);
-  if (extraN > 0 && !isPast) slotTxt = slotTxt ? slotTxt + '+' + extraN : '追加' + extraN;
-  /* 14-7: ブーストされた日は目印(⤴)を1文字追加する。数字だけのフォールバック表示でも同様 */
-  var boostMark = res.boosted && !isPast ? '⤴' : '';
-  slotTxt += boostMark;
-  var nTxt = n + boostMark;
-  /* 15章: 幅が足りないときの短い形(🎫 = 予約、数字 = 予約の本数)。例 🎫2 / 🎫1⤴。予約が無い日は null */
-  var bkShort = bk ? ('🎫' + bk.n + boostMark) : null;
-  /* 修正 2026-09-14-07 V3・V8: 予約がある日は「🚴も🎫も付かない時刻だけの形」(例 7:00·18:30)を候補から外す
-     (勤務時間と読み違えないため)。筋トレ日は 🚴🎫2💪 を 🚴2✓💪 より先に試す。
-     予約が無い日(bk = null)は下の null が取り除かれ、従来と同じ候補・同じ順になる */
-  if (hasFeel && hasMuscle) {
-    cands = [
-      '🚴' + slotTxt + feelMark + ' 💪筋トレ' + mMark,
-      '🚴' + slotTxt + feelMark + ' 💪' + mMark,
-      bk ? null : slotTxt + feelMark + ' 筋' + mMark,
-      '🚴' + slotTxt + feelMark + '💪' + mMark,
-      '🚴' + slotTxt + feelMarkShort + '💪' + mMark,
-      '🚴' + slotTxt + '💪' + mMark,
-      bk ? '🚴' + bkShort + '💪' + mMark : null,   /* 15章: 予約があるときだけの短い形(V8: nTxt の形より先) */
-      '🚴' + nTxt + feelMarkShort + '💪' + mMark,
-      '🚴💪'                                  /* 最後の受け皿(必ず収まる短さ) */
-    ];
-  } else if (hasFeel) {
-    cands = [
-      '🚴' + slotTxt + feelMark,
-      bk ? null : slotTxt + feelMark,
-      '🚴' + slotTxt + feelMarkShort,
-      '🚴' + slotTxt,
-      bk ? null : slotTxt,
-      bk ? '🚴' + bkShort + feelMarkShort : null,  /* 15章: 🚴🎫2✓(予約があるときだけ) */
-      bk ? '🚴' + bkShort : null,                  /* 15章: 🚴🎫2 */
-      '🚴' + nTxt
-    ];
-  } else if (hasMuscle) {
-    cands = [
-      '💪筋トレ' + mMark,
-      '筋トレ' + mMark,
-      '💪筋' + mMark,
-      '💪' + mMark,
-      '💪'
-    ];
-  } else {
-    cands = [];
+  var feelDone = getExtraCount(ym, d), feelRest = 0;
+  for (var i = 0; i < res.count; i++) {
+    var st = getFeelState(ym, d, i);
+    if (st === 'done') feelDone++;
+    else if (st === 'rest') feelRest++;
   }
-  /* 15章: 予約が無い日の null(候補なし)を取り除く。予約の無い日は従来と同じ候補配列になる */
-  cands = cands.filter(function (c) { return c !== null; });
+  var feelPlan = !isPast && res.count > feelRest && feelDone === 0;
+  var muscleDone = didMuscleOn(ds);
+  var musclePlan = !isPast && !muscleDone && getMuscleState(ym, d) !== 'rest' &&
+    (state.exercise.muscle[ym] || []).indexOf(String(d)) >= 0;
+  if (!feelDone && !feelPlan && !muscleDone && !musclePlan) return null;
 
-  var exText = cands.length ? pickFitting(cands, maxW - 1) : '';  /* 1px の余裕を見て切れを防ぐ */
-  if (!exText) return null;
   var el = document.createElement('div');
   el.className = 'cell-ex';
-  el.textContent = exText;
+  function did(icon, n) {
+    var b = document.createElement('span');
+    b.className = 'did';
+    el.appendChild(put(b, [ic(icon), n > 1 && n]));
+  }
+  var spoken = [];
+  if (feelDone) { did('bike', feelDone); spoken.push('フィール済' + (feelDone > 1 ? feelDone + '回' : '')); }
+  else if (feelPlan) {
+    var bk = bookedSlotsText(ym, d, res);
+    /* 予約が1本だけなら時刻を、2本以上や筋トレと重なる日は「予約2」の短い形にする */
+    var txt = !bk ? feelSlotsLabel(res) : (bk.text.length <= 5 && !musclePlan && !muscleDone) ? bk.text : '予' + bk.n;
+    el.appendChild(ic('bike'));
+    var when = document.createElement('span');
+    when.className = 'when';
+    when.textContent = (musclePlan || muscleDone ? txt.replace('/', '') : txt) + (res.boosted ? '↑' : '');
+    el.appendChild(when);
+    spoken.push('フィール予定 ' + (bk ? bk.text : txt));
+  }
+  if (muscleDone) { did('dumbbell', 1); spoken.push('筋トレ済'); }
+  else if (musclePlan) { el.appendChild(ic('dumbbell')); spoken.push('筋トレ予定'); }
+  el.spoken = spoken.join('・');
   return el;
 }
 
-/* 描き終わったマスを実測して、スタンプがはみ出す日だけ段階的に小さくする。
-   ここで確実に収めるので、押したスタンプ・繰り返し予定を隠す必要がない */
-function fitStampLines() {
-  var steps = ['', 'two-line', 'two-line many-line', 'two-line many-line tiny-line'];
-  document.querySelectorAll('#grid .cell .cell-stamps').forEach(function (st) {
-    var cell = st.parentNode;
-    if (!cell || cell.scrollHeight <= cell.clientHeight) return;
-    for (var i = 1; i < steps.length; i++) {
-      st.className = 'cell-stamps ' + steps[i];
-      if (cell.scrollHeight <= cell.clientHeight) return;
-    }
-    /* 最小まで下げても足りない極端な日は、行の高さをさらに詰める(表示は消さない) */
-    st.style.lineHeight = '0.72';
-  });
+/* マスに出す短い名前(最大3文字)。頭の3文字では意味が分からない・見分けられない名前だけ、ここで決める */
+var CELL_SHORT = {
+  '機械チェック': '機械', '機械チェック済': '機械済', '東邦発注': '東邦',
+  '明日は東邦発注(休み)': '明東邦', '在庫〆日': '在庫〆', '在庫締め日': '在庫〆', '勉強の日': '勉強', '予定あり': '予定'
+};
+function cellShort(label) {
+  if (CELL_SHORT.hasOwnProperty(label)) return CELL_SHORT[label];
+  return (Array.from ? Array.from(label) : label.split('')).slice(0, 3).join('');
 }
 
 /* 実施記録のボタンを押した直後だけ true。運動予定の一覧の作り直しを1回だけ見送る */
@@ -3733,14 +2920,9 @@ function render() {
   grid.textContent = '';
 
   /* 13章: 筋トレ間隔の知らせ(カレンダーの上の1行)を、描き直すたびに更新する。
-     表示中の月とは関係なく、いつでも「今日」を基準にした同じ内容が出る。
-     ここで先に出し入れしておくのは、この下の grid.clientHeight を測る前に高さを確定させるため
-     (あとから1行増えると、行の高さをそろえる 1px 調整がズレてしまう) */
+     表示中の月とは関係なく、いつでも「今日」を基準にした同じ内容が出る */
   try { updateMuscleGapNote(); } catch (e) { /* 失敗してもカレンダー描画は続ける */ }
-  /* 15章 ステップ22: 日付タップ欄(#book-bar)も同じ理由で、カレンダーの高さを測る前に出し入れしておく
-     (出した分だけカレンダーが縮むので、1px 調整と fitStampLines をその高さで行うため)。
-     末尾の renderDayInfo() からも呼ばれる(計画 15-5)。同じ内容で描き直すだけなので高さは変わらない */
-  try { renderBookBar(); } catch (e) { /* 失敗してもカレンダー描画は続ける */ }
+  updateNameBanner();
 
   var first = new Date(cur.y, cur.m - 1, 1);
   var offset = (first.getDay() + 6) % 7; /* 月曜始まり */
@@ -3750,8 +2932,6 @@ function render() {
 
   var today = new Date();
   var tY = today.getFullYear(), tM = today.getMonth() + 1, tD = today.getDate();
-  /* マス1個の内側の幅(運動予定の言葉が収まるかの判定に使う) */
-  var cellInnerW = Math.max(20, Math.floor(grid.clientWidth / 7) - 6);
   var ym = ymKey(cur.y, cur.m);
   /* 運動予定タブを開いていなくてもカレンダーに筋トレ予定を出せるよう、ここでも計算しておく。
      23章(2026-10-03): 毎週金曜なので基準日も既存の予定日も要らない = 条件なしで呼ぶ。
@@ -3799,7 +2979,7 @@ function render() {
         });
       })(dayNum, i < offset);
     } else {
-      if (cur.y === tY && cur.m === tM && dayNum === tD) cell.className += ' today';
+      if (cur.y === tY && cur.m === tM && dayNum === tD) { cell.className += ' today'; cell.setAttribute('aria-current', 'date'); }
       if (selected && selected.y === cur.y && selected.m === cur.m && selected.d === dayNum) {
         cell.className += ' selected';
       }
@@ -3807,83 +2987,53 @@ function render() {
       /* 万一壊れたデータが混ざっても、その日のマスだけ空にして月全体は描き切る(問題2) */
       try {
         var hasNote = !!getNote(ym, dayNum);   /* 自分で書いたメモがあるか */
-        if (hasNote) cell.className += ' has-note';   /* 右下に色つきの折り目マークが出る */
+        if (hasNote) cell.className += ' has-note';   /* 右上に三角の印が出る */
 
-        /* スタンプは「押したものを必ず全部出す」ため、先に何行必要かを決めておく。
-           2行必要な日(4〜5個以上)は、場所を作るために時刻の表示を省く
-           (時刻は日付をタップすれば読める) */
-        var stampNames = null, stampInfo = null;
-        (function () {
-          /* 繰り返し予定(自動)を先に、手で押したスタンプを後に並べる。
-             同じ名前が両方にあっても1つだけ出す */
-          var list = recurringLabelsFor(cur.y, cur.m, dayNum);
-          var arr = monthStamps[String(dayNum)];
-          if (Array.isArray(arr) && arr.length) {
-            var order = {};
-            state.stampDefs.forEach(function (def, i) { order[def.label] = i; });
-            arr.filter(function (s) { return typeof s === 'string'; })
-              .slice()
-              .sort(function (a, b) {
-                var ia = order.hasOwnProperty(a) ? order[a] : 9999;
-                var ib = order.hasOwnProperty(b) ? order[b] : 9999;
-                return ia - ib;
-              })
-              .forEach(function (s) { if (list.indexOf(s) < 0) list.push(s); });
-          }
-          if (!list.length) return;
-          stampNames = list;
-          stampInfo = buildStampCellText(stampNames, cellInnerW);
-        })();
-        /* スタンプがある日は、押したスタンプを必ず全部出す場所を作るために時刻を省く
-           (時刻は日付をタップすれば読める。ユーザーの最優先は「スタンプが全部見えること」) */
-        var manyStamps = !!(stampInfo && stampInfo.text);
+        /* 1日に出すのは「色の点+短い名前」を2件まで。3件目からは右上に「+2」と数だけ出す(2026-12-24)。
+           順番はシフト → 手で押したスタンプ → 繰り返し予定。
+           「毎日」の予定は全部のマスに同じものが並ぶだけなので、マスには出さず詳細にだけ出す */
+        var items = [], names = [];
         var sh = normShift(monthShifts[String(dayNum)]);
         if (sh) {
-          var shiftEl = document.createElement('div');
-          /* 文字数で大きさを切り替え(2文字までは最大、3文字は中、4文字以上は小) */
-          var labelLen = (Array.from ? Array.from(sh.label) : sh.label.split('')).length;
-          shiftEl.className = 'shift' + (labelLen >= 4 ? ' long' : (labelLen === 3 ? ' mid' : ''));
-          shiftEl.textContent = sh.label === UNKNOWN_LABEL ? '?' : sh.label;
-          var shColor = typeColor(sh.label);
-          shiftEl.style.color = shColor;
-          /* 「不明」(灰色)以外は、同系色の淡い帯を敷いて視認性を上げる */
-          if (sh.label !== UNKNOWN_LABEL) {
-            var band = bandColor(shColor, 0.10);
-            if (band) shiftEl.style.background = band;
-          }
-          cell.appendChild(shiftEl);
-          /* 時刻とメモ印は1行にまとめる(運動予定の行を出す高さを確保するため。
-             メモの全文は従来どおり日付タップで読める)。
-             ● = シフト表の補足 / 📝 = 自分で書いたメモ(区別できるようにする) */
-          /* シフト表の補足は時刻行の「●」で示す(自分のメモはマスの色つき三角で示す)。
-             スタンプが2行必要な日は、スタンプを全部出す場所を作るため時刻を省く */
-          if (sh.time && !manyStamps) {
-            var timeEl = document.createElement('div');
-            timeEl.className = 'time';
-            timeEl.textContent = sh.time + (sh.memo ? '●' : '');
-            cell.appendChild(timeEl);
-          } else if (sh.memo && !manyStamps) {
-            var dot = document.createElement('div');
-            dot.className = 'memo-dot';
-            dot.textContent = '●メモ';
-            cell.appendChild(dot);
-          }
+          var unknown = sh.label === UNKNOWN_LABEL;
+          items.push({ text: unknown ? '?' : cellShort(sh.label), color: typeColor(sh.label), cls: ' shift' });
+          names.push(unknown ? '不明' : sh.label);
         }
-
-        /* 運動予定(🚴朝晩・💪)の行 */
-        var exLine = buildCellExerciseLine(ym, dayNum, sh, cellInnerW, stampNames);
-        if (exLine) cell.appendChild(exLine);
-
-        /* スタンプ専用の行。押したものは必ず全部出す(件数だけの省略はしない) */
-        if (stampInfo && stampInfo.text) {
-          var stEl = document.createElement('div');
-          /* 行数が増えるほど小さくして、必ずマスの中に全部収める */
-          stEl.className = 'cell-stamps' +
-            (stampInfo.lines > 1 ? ' two-line' : '') +
-            (stampInfo.lines >= 3 ? ' many-line' : '');
-          stEl.textContent = stampInfo.text;
-          cell.appendChild(stEl);
+        var stamped = (Array.isArray(monthStamps[String(dayNum)]) ? monthStamps[String(dayNum)] : [])
+          .filter(function (s) { return typeof s === 'string'; });
+        var stampOrder = {};
+        state.stampDefs.forEach(function (def, n) { stampOrder[def.label] = n; });
+        stamped.sort(function (a, b) {
+          return (stampOrder.hasOwnProperty(a) ? stampOrder[a] : 9999) - (stampOrder.hasOwnProperty(b) ? stampOrder[b] : 9999);
+        });
+        recurringLabelsFor(cur.y, cur.m, dayNum).forEach(function (s) {
+          var def = findRecurringDef(s);
+          if (stamped.indexOf(s) < 0 && !(def && def.type === 'daily')) stamped.push(s);
+        });
+        stamped.forEach(function (s) { items.push({ text: cellShort(s), color: '', cls: '' }); names.push(s); });
+        items.slice(0, 2).forEach(function (it) {
+          var line = document.createElement('div');
+          line.className = 'cell-item' + it.cls;
+          var t = document.createElement('span');
+          t.className = 't';
+          t.textContent = it.text;
+          cell.appendChild(put(line, [colorDot(it.color), t]));
+        });
+        if (items.length > 2) {
+          var more = document.createElement('div');
+          more.className = 'cell-more';
+          more.textContent = '+' + (items.length - 2);
+          cell.appendChild(more);
         }
+        if (hasNote) {
+          var noteMark = document.createElement('span');
+          noteMark.className = 'cell-note';
+          cell.appendChild(noteMark);
+          names.push('メモあり');
+        }
+        var exLine = buildCellExerciseLine(ym, dayNum, sh);
+        if (exLine) { cell.appendChild(exLine); names.push(exLine.spoken); }
+        cell.setAttribute('aria-label', cur.m + '月' + dayNum + '日 ' + names.join('、'));
       } catch (e) { /* このマスは日付だけ表示して続行 */ }
 
       (function (d) {
@@ -3891,27 +3041,34 @@ function render() {
           if (justSwiped()) return; /* スワイプ直後の誤爆を防ぐ */
           selectDay(d);
         });
+        cell.tabIndex = 0;
+        cell.setAttribute('role', 'button');
+        cell.addEventListener('keydown', function (ev) {
+          if (ev.key !== 'Enter' && ev.key !== ' ') return;
+          ev.preventDefault();
+          selectDay(d);
+          var again = $('grid').querySelector('.cell.selected');   /* 描き直しで消えたフォーカスを戻す */
+          if (again) again.focus();
+        });
       })(dayNum);
     }
     grid.appendChild(cell);
   }
-
-  /* 行の高さが小数になると、マスの高さと中身の高さの丸めで1pxのズレが出る。
-     カレンダー全体の高さを行数で割り切れる値にそろえて、ズレを無くす */
-  var rowCount = totalCells / 7;
-  grid.style.maxHeight = '';
-  var gh = grid.clientHeight;
-  if (gh > rowCount) grid.style.maxHeight = (Math.floor(gh / rowCount) * rowCount) + 'px';
-
-  /* スタンプ(繰り返し予定+手で押したもの)が多い日は、実際に描いた高さを測って
-     収まるまで文字を小さくする。押したものを必ず全部見せるための最終調整 */
-  fitStampLines();
 
   renderDayInfo();
   /* 運動予定シートが開いていれば、月移動に連動して中身も更新する(表示中の月を共有)。
      記録ボタンを押した直後だけは一覧を作り直さない(アニメーションを消さないため) */
   if (!skipExerciseRerender && $('sheet-exercise').classList.contains('open')) renderExercise();
 }
+
+/* 名前が未登録のときだけ、カレンダーの上に細い案内を出す(2026-12-24。以前は設定シートを自動で開いていた) */
+function updateNameBanner() {
+  $('name-banner').className = 'name-banner' + (state.settings.userName ? '' : ' show');
+}
+$('name-banner-btn').addEventListener('click', function () {
+  $('nav-settings').click();
+  $('user-name').focus();
+});
 
 var WEEK_JA = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -3938,12 +3095,20 @@ function renderDayInfo() {
     var myNote = getNote(ym, selected.d);
     /* その日の繰り返し予定(在庫〆日・発注など)も見せる */
     var recur = recurringLabelsFor(selected.y, selected.m, selected.d);
-    if (recur.length) parts.push('🔁 ' + recur.join('・'));
-    if (sh && sh.memo) parts.push('📋 ' + sh.memo);
-    if (myNote) parts.push('📝 ' + myNote);
-    $('di-info').textContent = parts.join(' / ');
+    var info = [parts.join(' / ')];
+    if (recur.length) {
+      /* 絵文字はユーザーが決めた予定の印なので、詳細ではそのまま見せる */
+      info.push('  ', ic('repeat'), ' ' + recur.map(function (r) {
+        var def = findRecurringDef(r);
+        return (def && def.icon ? def.icon : '') + r;
+      }).join('・'));
+    }
+    if (sh && sh.memo) info.push('  ', ic('clipboard-list'), ' ' + sh.memo);
+    if (myNote) info.push('  ', ic('square-pen'), ' ' + myNote);
+    put($('di-info'), info);
     $('di-note-btn').style.display = '';
-    $('di-note-btn').textContent = myNote ? '📝 メモを編集' : '📝 メモ';
+    put($('di-note-btn'), [ic('square-pen'), 'メモ']);
+    $('di-note-btn').setAttribute('aria-label', myNote ? 'この日のメモを編集する' : 'この日のメモを書く');
   }
   renderStampChipRow();
   /* 15章 ステップ22: 日付タップ欄の予約プルダウン(#book-bar)。条件外なら高さゼロ */
@@ -3996,7 +3161,7 @@ function renderBookBar() {
   for (var i = 0; i < res.count; i++) {
     if (getBookedTime(ym, d, i) !== null) booked++;
   }
-  btn.textContent = '🎫予約' + (booked > 0 ? String(booked) : '') + (bookBarOpen ? '▴' : '▾');
+  put(btn, [ic('ticket'), '予約' + (booked > 0 ? String(booked) : ''), ic(bookBarOpen ? 'chevron-up' : 'chevron-down')]);
   btn.setAttribute('aria-expanded', bookBarOpen ? 'true' : 'false');
   btn.style.display = '';
   if (!bookBarOpen) return;   /* 閉じているときは欄は高さゼロのまま */
@@ -4039,7 +3204,7 @@ function renderMachineDoneBtn() {
   if (!selected || selected.y !== cur.y || selected.m !== cur.m) return;
   var labels = recurringLabelsFor(selected.y, selected.m, selected.d);
   if (labels.indexOf(KIKAI_DONE_LABEL) >= 0) {   /* この日が「終わった日」 = 取り消し用 */
-    btn.textContent = '🔧✓';
+    put(btn, [ic('check'), '機械済']);
     btn.setAttribute('aria-label', '機械チェックの済みを取り消す');
     btn.style.display = '';
     return;
@@ -4048,7 +3213,7 @@ function renderMachineDoneBtn() {
   var t = getTodayDay();
   /* 今日より後(未来)の日には出さない(決定3)。過去の月は全部「今日より前」なので出る */
   if (dateStrOf(selected.y, selected.m, selected.d) > dateStrOf(t.y, t.m, t.d)) return;
-  btn.textContent = '🔧済';
+  put(btn, [ic('wrench'), '済にする']);
   btn.setAttribute('aria-label', '機械チェックを終わったことにする');
   btn.style.display = '';
 }
@@ -4078,9 +3243,9 @@ $('di-info').addEventListener('click', function () {
   var myNote = getNote(ym, selected.d);
   var lines = [selected.m + '/' + selected.d + ' の詳細', ''];
   var rec = recurringLabelsFor(selected.y, selected.m, selected.d);
-  if (rec.length) lines.push('🔁 繰り返し予定:', rec.join('\n'), '');
-  if (sh && sh.memo) lines.push('📋 シフト表の補足:', sh.memo, '');
-  if (myNote) lines.push('📝 メモ:', myNote);
+  if (rec.length) lines.push('【繰り返し予定】', rec.join('\n'), '');
+  if (sh && sh.memo) lines.push('【シフト表の補足】', sh.memo, '');
+  if (myNote) lines.push('【メモ】', myNote);
   alert(lines.join('\n'));
 });
 
@@ -4191,7 +3356,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function
    つまみはリスト本体(#ex-list・#diet-foods など)とは別のタッチ対象なので、
    リストを普通にスクロールしていて誤って閉じることはない。
    touchmove では preventDefault を呼ばず、つまみ以外の操作には一切影響しない */
-function enableSheetHandleClose(handleSelector, closeName) {
+function enableSheetHandleClose(handleSelector, onClose) {
   var handle = document.querySelector(handleSelector);
   if (!handle) return;
   var SWIPE_MIN_Y = 40;
@@ -4213,15 +3378,17 @@ function enableSheetHandleClose(handleSelector, closeName) {
     startX = startY = null;
     /* 下向きに十分大きく動き、横移動より縦移動が大きいときだけ閉じる */
     if (dy < SWIPE_MIN_Y || Math.abs(dy) <= Math.abs(dx)) return;
-    closeSheet(closeName);
+    onClose();
   }, { passive: true });
 
   handle.addEventListener('touchcancel', function () {
     startX = startY = null;
   }, { passive: true });
 }
-enableSheetHandleClose('#sheet-exercise .sheet-handle-touch', 'exercise');
-enableSheetHandleClose('#sheet-diet .sheet-handle-touch', 'diet');
+['import', 'exercise', 'diet', 'settings'].forEach(function (name) {
+  enableSheetHandleClose('#sheet-' + name + ' .sheet-head', function () { closeSheet(name); });
+});
+enableSheetHandleClose('#mex-modal .sheet-head', function () { closeMuscleLogModal(); });
 
 $('nav-import').addEventListener('click', function () {
   $('import-result').className = 'result-box';
@@ -4235,6 +3402,7 @@ $('nav-settings').addEventListener('click', function () {
   renderStampDefList();
   renderRecurringList();
   $('backup-result').className = 'result-box';
+  $('reset-confirm').className = '';
   openSheet('settings');
 });
 $('nav-exercise').addEventListener('click', function () {
@@ -4800,7 +3968,7 @@ function updateMuscleGapNote() {
   if (!(info.gap >= MUSCLE_GAP_WARN_DAYS)) return;    /* 2日以内。NaN のときもここで出さない */
   var p = parseDateStr(info.lastDate);
   if (!(p.m >= 1) || !(p.d >= 1)) return;             /* 日付が読めないときは出さない */
-  el.textContent = '⚠ 筋トレが' + info.gap + '日空いています(最後: ' + p.m + '月' + p.d + '日)';
+  el.textContent = '筋トレが' + info.gap + '日空いています(最後: ' + p.m + '月' + p.d + '日)';
   el.className = 'muscle-gap-note show';
 }
 
@@ -4900,7 +4068,7 @@ var exercisePrevTotal = {};
 var exOpenDs = null;
 var exRowPainters = [];   /* 見出しのしるしを描き直す関数。記録を押しても一覧は作り直さないので、ここだけ更新する */
 
-/* 見出しの右に出すしるし。{ text, cls } の配列。予定と実績だけを短く出す */
+/* 見出しの右に出すしるし。{ icon, text, cls } の配列。予定と実績だけを短く出す */
 function exerciseChipsFor(row, ym, ds) {
   var out = [];
   var n = Math.max(0, row.res.count);
@@ -4909,17 +4077,17 @@ function exerciseChipsFor(row, ym, ds) {
   for (var i = 0; i < n; i++) {
     var st = getFeelState(ym, row.d, i);
     var when = (future && getBookedTime(ym, row.d, i)) || slots[i] || '';
-    if (st === 'done') out.push({ text: '🚴 ✓', cls: ' done' });
+    if (st === 'done') out.push({ icon: 'bike', text: '', cls: ' done' });
     else if (!future || st === 'rest') continue;   /* 過ぎた日は行ったものだけ。🌙(休み)にした枠は何も出さない */
-    else out.push({ text: '🚴 ' + when, cls: '' });
+    else out.push({ icon: 'bike', text: when, cls: '' });
   }
   var extra = getExtraCount(ym, row.d);
-  if (extra > 0) out.push({ text: '🚴 ' + (n > 0 ? '+' + extra : (extra > 1 ? extra + '回' : '')) + '✓', cls: ' done' });
-  if (future && n === 0 && !out.length && (row.isFriday || row.isManual)) out.push({ text: '🚴 休館', cls: ' off' });
-  if (didMuscleOn(ds)) out.push({ text: '💪 ' + loggedMusclePartsOf(ds) + '✓', cls: ' done' });
+  if (extra > 0) out.push({ icon: 'bike', text: n > 0 ? '+' + extra : (extra > 1 ? extra + '回' : ''), cls: ' done' });
+  if (future && n === 0 && !out.length && (row.isFriday || row.isManual)) out.push({ icon: 'bike', text: '休館', cls: ' off' });
+  if (didMuscleOn(ds)) out.push({ icon: 'dumbbell', text: loggedMusclePartsOf(ds), cls: ' done' });
   else if (future) {   /* 🌙(休み)にした日は割り当てが無いので何も出ない */
     var part = recommendMusclePart(ds);
-    if (part) out.push({ text: '💪 ' + part, cls: '' });
+    if (part) out.push({ icon: 'dumbbell', text: part, cls: '' });
   }
   return out;
 }
@@ -4943,8 +4111,8 @@ function buildExerciseRow(row, ym) {
   dateSpan.appendChild(dowEl);
   if (isToday) add('ex-now', '今日');
   if (row.shEntry) {
-    add('ex-shift-label', row.shEntry.label === UNKNOWN_LABEL ? '不明' : row.shEntry.label)
-      .style.color = typeColor(row.shEntry.label);
+    put(add('ex-shift-label', ''), [colorDot(typeColor(row.shEntry.label)),
+      row.shEntry.label === UNKNOWN_LABEL ? '不明' : row.shEntry.label]);
   }
   var sum = add('ex-sum', '');
   function paintSum() {
@@ -4952,13 +4120,12 @@ function buildExerciseRow(row, ym) {
     exerciseChipsFor(row, ym, ds).forEach(function (c) {
       var chip = document.createElement('span');
       chip.className = 'ex-chip' + c.cls;
-      chip.textContent = c.text;
-      sum.appendChild(chip);
+      sum.appendChild(put(chip, [ic(c.icon), c.text, c.cls === ' done' && ic('check')]));
     });
   }
   paintSum();
   exRowPainters.push(paintSum);
-  add('ex-chev', '');
+  add('ex-chev', '').appendChild(ic('chevron-down'));
   head.addEventListener('click', function () {
     var willOpen = !el.classList.contains('open');
     var prev = $('ex-list').querySelector('.ex-row.open');
@@ -4977,7 +4144,7 @@ function buildExerciseRow(row, ym) {
   if (row.res.count === 0 ? row.res.reason : row.res.boosted) {
     var reason = document.createElement('div');
     reason.className = 'ex-reason';
-    reason.textContent = '🚴 ' + (row.res.count === 0 ? row.res.reason : feelSlotsLabel(row.res) + ' ⤴ブースト');
+    put(reason, [ic('bike'), ' ' + (row.res.count === 0 ? row.res.reason : feelSlotsLabel(row.res) + ' ↑ブースト')]);
     detail.appendChild(reason);
   }
 
@@ -5004,9 +4171,10 @@ function buildExerciseRow(row, ym) {
     logBtnSessions.forEach(function (session) {
       var hasLog = getExerciseLog(ds, session).length > 0;
       var btn = document.createElement('button');
-      btn.className = 'ex-log-btn' + (session === 'pm' && logBtnSessions.length > 1 ? '' : ' main');
+      var isSub = session === 'pm' && logBtnSessions.length > 1;
+      btn.className = 'btn small' + (isSub ? ' sub' : '');
       var label = session === 'am' ? '朝' : session === 'pm' ? '夜(友達と)' : '筋トレ';
-      btn.textContent = (session === 'pm' && logBtnSessions.length > 1 ? '' : '💪 ') + label + (hasLog ? ' ✓ 見る' : 'を記録');
+      put(btn, [!isSub && ic('dumbbell'), label + (hasLog ? 'の記録を見る' : 'を記録')]);
       btn.addEventListener('click', function () { openMuscleLogModal(ds, session); });
       logBtnRow.appendChild(btn);
     });
@@ -5154,11 +4322,10 @@ function buildRecordGroup(opt) {
   /* 項目ごとに「済」ボタンと、その横に控えめな「🌙」ボタンを並べる(2026-07-28 問題39)。
      済を押せば済、🌙を押せば休み。どちらを記録するにも、もう一方の状態を経由しない。
      同じボタンをもう一度押すと未記録に戻る(取り消し)。相互の切り替えも1タップでできる */
-  function addPair(labelText, getState, setState) {
+  function addPair(icon, labelText, getState, setState) {
     var lab = document.createElement('span');
     lab.className = 'rec-label';
-    lab.textContent = labelText;
-    wrap.appendChild(lab);
+    wrap.appendChild(put(lab, [ic(icon), labelText]));
 
     var doneBtn = document.createElement('button');
     var restBtn = document.createElement('button');
@@ -5166,11 +4333,11 @@ function buildRecordGroup(opt) {
     function paint() {
       var st = getState();
       doneBtn.className = 'rec-btn' + (st === 'done' ? ' is-done' : '');
-      doneBtn.textContent = st === 'done' ? '✓ 済' : '済';
+      put(doneBtn, [st === 'done' && ic('check'), '済']);
       restBtn.className = 'rec-btn rec-btn-moon' + (st === 'rest' ? ' is-rest' : '');
-      restBtn.textContent = '🌙';
+      put(restBtn, [ic('moon')]);
       /* どの日のボタンか分かるように、読み上げ用のラベルに日付を入れる(問題45) */
-      var dayTxt = cur.m + '/' + opt.d + ' ';
+      var dayTxt = cur.m + '/' + opt.d + ' ' + (icon === 'bike' && labelText !== 'フィール' ? 'フィール ' : '');
       doneBtn.setAttribute('aria-label', dayTxt + labelText + ' を済にする');
       restBtn.setAttribute('aria-label', dayTxt + labelText + ' を休みにする');
     }
@@ -5214,10 +4381,10 @@ function buildRecordGroup(opt) {
         slots.forEach(function (s, i) { if (s === slots[idx]) { sameCount++; if (i <= idx) seq++; } });
         label = slots[idx] + (sameCount > 1 ? seq : '');   /* 朝 / 晩 / 朝1・朝2 */
       } else {
-        label = opt.count > 1 ? String(idx + 1) : '🚴';
+        label = opt.count > 1 ? String(idx + 1) : 'フィール';
       }
       var pairStart = wrap.childNodes.length;
-      addPair(label === '🚴' ? label : '🚴 ' + label,
+      addPair('bike', label,
         function () { return getFeelState(opt.ym, opt.d, idx); },
         function (next) { setFeelState(opt.ym, opt.d, idx, next); });
       /* 15章(2026-09-14): 今日以降のフィール枠だけ、済/🌙 の右隣に予約時刻のプルダウンを置く。
@@ -5251,7 +4418,7 @@ function buildRecordGroup(opt) {
   }
   if (opt.withMuscle) {
     var muscleStart = wrap.childNodes.length;
-    addPair('💪 筋トレ',
+    addPair('dumbbell', '筋トレ',
       function () { return getMuscleState(opt.ym, opt.d); },
       function (next) { setMuscleState(opt.ym, opt.d, next); });
     boxFrom(muscleStart);
@@ -5264,7 +4431,7 @@ function buildRecordGroup(opt) {
     (function (num) {
       var chip = document.createElement('button');
       chip.className = 'rec-btn is-done rec-btn-extra';
-      chip.textContent = '🚴追加' + (extra > 1 ? num : '') + ' ✕';
+      put(chip, [ic('bike'), '追加' + (extra > 1 ? num : ''), ic('x')]);
       chip.setAttribute('aria-label', cur.m + '/' + opt.d + ' の追加' + num + '回目を取り消す');
       chip.addEventListener('click', function () {
         setExtraCount(opt.ym, opt.d, getExtraCount(opt.ym, opt.d) - 1);
@@ -5280,7 +4447,7 @@ function buildRecordGroup(opt) {
   var addBtn = document.createElement('button');
   if (u34NoAdd) addBtn.style.display = 'none';
   addBtn.className = 'rec-btn rec-btn-add';
-  addBtn.textContent = '+🚴 行った';
+  put(addBtn, [ic('plus'), 'フィール行った']);
   addBtn.setAttribute('aria-label', cur.m + '/' + opt.d + ' に予定外で行った1回を記録する');
   addBtn.addEventListener('click', function () {
     setExtraCount(opt.ym, opt.d, getExtraCount(opt.ym, opt.d) + 1);
@@ -5301,7 +4468,7 @@ function buildRecordGroup(opt) {
     (function (num) {
       var chip = document.createElement('button');
       chip.className = 'rec-btn is-done rec-btn-muscle-extra-chip';
-      chip.textContent = '💪臨時' + (muscleExtra > 1 ? num : '') + ' ✕';
+      put(chip, [ic('dumbbell'), '臨時' + (muscleExtra > 1 ? num : ''), ic('x')]);
       chip.setAttribute('aria-label', cur.m + '/' + opt.d + ' の臨時筋トレ' + num + '回目を取り消す');
       chip.addEventListener('click', function () {
         setMuscleExtraCount(opt.ym, opt.d, getMuscleExtraCount(opt.ym, opt.d) - 1);
@@ -5314,7 +4481,7 @@ function buildRecordGroup(opt) {
   }
   var muscleExtraBtn = document.createElement('button');
   muscleExtraBtn.className = 'rec-btn rec-btn-muscle-extra';
-  muscleExtraBtn.textContent = '+💪 やった';
+  put(muscleExtraBtn, [ic('plus'), '筋トレやった']);
   muscleExtraBtn.setAttribute('aria-label', cur.m + '/' + opt.d + ' に臨時で筋トレをしたことを記録する');
   muscleExtraBtn.addEventListener('click', function () {
     setMuscleExtraCount(opt.ym, opt.d, getMuscleExtraCount(opt.ym, opt.d) + 1);
@@ -5567,10 +4734,11 @@ function renderMexExerciseButtons() {
       var isOn = mexState.exerciseId === def.id;
       btn.className = 'mex-btn' + (isOn ? ' on' : '');
       var shade = Math.min(subs.indexOf(mexSubPartOf(def)), 3);
-      btn.style.setProperty('--bgl', (95 - shade * 8) + '%');
-      btn.style.setProperty('--bdl', (72 - shade * 8) + '%');
+      btn.style.setProperty('--bgl', (14 + shade * 6) + '%');
+      btn.style.setProperty('--bdl', (40 + shade * 6) + '%');
       var nameSpan = document.createElement('span');
-      nameSpan.textContent = (isOn ? '✓ ' : '') + def.name;
+      put(nameSpan, [isOn && ic('check'), (isOn ? ' ' : '') + def.name]);
+      btn.setAttribute('aria-pressed', String(isOn));
       btn.appendChild(nameSpan);
       if (def.part) {
         var partSpan = document.createElement('span');
@@ -5749,8 +4917,10 @@ function renderMexLogList() {
     var row = document.createElement('div');
     row.className = 'mex-log-row';
     if (def) {   /* 部位の色を左の帯で出す(2026-12-23) */
-      row.style.borderLeft = '6px solid hsl(' + MEX_GROUPS[mexGroupIndexOf(def)].hue + ' 60% 45%)';
-      row.style.paddingLeft = '8px';
+      var bar = document.createElement('span');
+      bar.className = 'bar';
+      bar.style.background = 'hsl(' + MEX_GROUPS[mexGroupIndexOf(def)].hue + ' 50% 50%)';
+      row.appendChild(bar);
     }
     var name = document.createElement('span');
     name.className = 'mlr-name';
@@ -5760,9 +4930,7 @@ function renderMexLogList() {
     val.className = 'mlr-val';
     val.textContent = entry.weight + 'kg × ' + entry.reps + '回';
     row.appendChild(val);
-    var del = document.createElement('button');
-    del.className = 'mex-log-del';
-    del.textContent = '削除';
+    var del = iconButton('trash-2', name.textContent + ' を削除する', 'del');
     del.addEventListener('click', function () {
       removeExerciseLog(mexState.dateStr, mexState.session, idx);
       renderMexLogList();
@@ -5789,11 +4957,11 @@ function renderMuscleExerciseList() {
     name.textContent = def.name + (def.part ? '(' + def.part + ')' : '') + (def.hidden ? ' [非表示]' : '');
     if (def.hidden) name.style.opacity = '0.5';
     row.appendChild(name);
-    var edit = document.createElement('button');
-    edit.textContent = '編集';
+    var edit = iconButton('pencil', def.name + ' を編集する');
     edit.addEventListener('click', function () { editMuscleExercise(idx); });
     row.appendChild(edit);
     var vis = document.createElement('button');   /* 2026-12-23: 一覧に出す/出さない。記録は消えない */
+    vis.className = 'text-btn';
     vis.textContent = def.hidden ? '表示する' : '非表示';
     vis.addEventListener('click', function () {
       if (def.hidden) delete def.hidden; else def.hidden = true;
@@ -5929,9 +5097,9 @@ function updateExerciseCounts() {
      お祝い演出(achieved / justAchieved)は今までどおり実際に30回行ったときのままで、分母には連動させない */
   void feelRest; /* 2026-08-24: 🌙の集計は残すが、この表示では使わない(上のコメント参照) */
   $('ex-feel-count').textContent = plan.u34
-    ? doneAll + ' / ' + total + '日' + (plan.lost > 0 ? '(消えた ' + plan.lost + '日)' : '') + (achieved ? ' 🎉' : '')
-    : doneAll + ' / ' + total + '回' + (achieved ? ' 🎉' : '');
-  $('ex-feel-msg').textContent = achieved ? '🎉 今月の目標達成!' : '';
+    ? doneAll + ' / ' + total + '日' + (plan.lost > 0 ? '(消えた ' + plan.lost + '日)' : '') + ''
+    : doneAll + ' / ' + total + '回' + '';
+  $('ex-feel-msg').textContent = achieved ? '今月の目標達成!' : '';
   if (justAchieved) {
     box.classList.remove('flash');
     void box.offsetWidth; /* reflow でアニメーションを最初から再生させる */
@@ -6013,27 +5181,28 @@ function getYesterdayDay() {
 }
 
 /* シフト・運動予定・繰り返し予定をまとめた1行の予定要約(2026-08-12 追加)。
-   昨日・今日・明日のどの日付にも使える共通の要約(2026-09-14: 明日専用だった旧欄の要約は計画.md 17章で廃止) */
+   put() に渡す配列(文字とアイコン)で返す。どの日付にも使える共通の要約(2026-09-14: 明日専用だった旧欄の要約は計画.md 17章で廃止) */
 function scheduleSummaryFor(day) {
   var ym = ymKey(day.y, day.m);
   var shEntry = normShift((state.shifts[ym] || {})[String(day.d)]);
   var parts = [];
+  function mark(icon, text, done) { parts.push('  ', ic(icon), text && ' ' + text, done && ic('check')); }
   parts.push(shEntry ? (shEntry.label === UNKNOWN_LABEL ? '不明' : shEntry.label) : '予定なし');
   var ds = dateStrOf(day.y, day.m, day.d);
   var closure = state.exercise.closureDays[ym] || [];
   var res = getFeelcycleCount(ds, shEntry, closure.indexOf(String(day.d)) >= 0);
   /* フィール: 行った日は✓、これからの日は予定。行かなかった過去の日は何も出さない */
-  if (getFeelState(ym, day.d, 0) === 'done' || getExtraCount(ym, day.d) > 0) parts.push('🚴✓');
-  else if (res.count > 0 && ds >= todayDateStr() && getFeelState(ym, day.d, 0) !== 'rest') parts.push('🚴' + feelSlotsLabel(res));
+  if (getFeelState(ym, day.d, 0) === 'done' || getExtraCount(ym, day.d) > 0) mark('bike', '', true);
+  else if (res.count > 0 && ds >= todayDateStr() && getFeelState(ym, day.d, 0) !== 'rest') mark('bike', feelSlotsLabel(res));
   /* 筋トレ: やった日は実際の部位、これからの日は割り当てた部位か「休み」。やらなかった過去の日は何も出さない */
-  if (didMuscleOn(ds)) parts.push('💪' + loggedMusclePartsOf(ds) + '✓');
+  if (didMuscleOn(ds)) mark('dumbbell', loggedMusclePartsOf(ds), true);
   else if (ds >= todayDateStr()) {
     var rp = recommendMusclePart(ds);
-    parts.push(rp ? '💪' + rp : '💪休み');
+    mark('dumbbell', rp || '休み');
   }
   var recur = recurringLabelsFor(day.y, day.m, day.d);
-  if (recur.length) parts.push('🔁 ' + recur.join('・'));
-  return parts.join(' ');
+  if (recur.length) mark('repeat', recur.join('・'));
+  return parts;
 }
 
 /* 胸・背中・脚それぞれの、最後に入力した日時(2026-12-24)。
@@ -6083,13 +5252,13 @@ function renderMusclePartPanel() {
     row.className = 'mpp-row' + (i === 0 ? ' next' : '') + (ms >= 7 * 86400000 ? ' danger' : ms >= 5 * 86400000 ? ' warn' : '');
     row.style.setProperty('--h', gdef.hue);
     function add(cls, text) {
-      var el = document.createElement('span'); el.className = cls; el.textContent = text; row.appendChild(el);
+      var el = document.createElement('span'); el.className = cls; put(el, [].concat(text)); row.appendChild(el);
     }
-    add('mpp-name', (i === 0 ? '💪 ' + (isToday ? '今日は' : '次は') : '') + gdef.label);
+    add('mpp-name', i === 0 ? [ic('dumbbell'), (isToday ? '今日は' : '次は') + gdef.label] : gdef.label);
     if (r.ds !== null) add('mpp-pre', '前回から');
     add('mpp-el', musclePartElapsedText(r));
     if (i === 0) {
-      add('mpp-more', musclePartOpen ? '閉じる ▲' : '他の部位 ▼');
+      add('mpp-more', [musclePartOpen ? '閉じる' : '他の部位', ic(musclePartOpen ? 'chevron-up' : 'chevron-down')]);
       row.type = 'button';
       row.setAttribute('aria-expanded', String(musclePartOpen));
       row.addEventListener('click', function () { musclePartOpen = !musclePartOpen; renderMusclePartPanel(); });
@@ -6163,7 +5332,7 @@ function renderScheduleTodayTomorrow() {
       tag.textContent = (names[n] ? names[n] + ' ' : '') + p.m + '/' + p.d + '(' + WEEK_JA[dowOfDateStr(ds)] + ')';
       var body = document.createElement('span');
       body.className = 'sch-body';
-      body.textContent = scheduleSummaryFor(p);
+      put(body, scheduleSummaryFor(p));
       item.appendChild(tag);
       item.appendChild(body);
       item.addEventListener('click', function () {
@@ -6189,7 +5358,8 @@ function renderStampChipRow() {
   function addChip(label, icon, on) {
     var b = document.createElement('button');
     b.className = 'stamp-chip' + (on ? ' on' : '');
-    b.textContent = (icon ? icon + ' ' : '') + label;
+    put(b, [on && ic('check'), (icon ? icon + ' ' : '') + label]);
+    b.setAttribute('aria-pressed', String(!!on));
     b.addEventListener('click', function () {
       if (!selected || selected.y !== cur.y || selected.m !== cur.m) {
         toast('先に日付をタップしてください');
@@ -6209,7 +5379,7 @@ function renderStampChipRow() {
   if (!row.childNodes.length) {
     var hint = document.createElement('span');
     hint.className = 'chip-hint';
-    hint.textContent = 'スタンプがありません(「編集」で追加できます)';
+    hint.textContent = 'スタンプがありません(右の鉛筆で追加できます)';
     row.appendChild(hint);
   }
 }
@@ -6381,18 +5551,18 @@ function parseJsonBlock(text) {
 function importOne(data, box) {
   var y = data.year, m = data.month;
   if (typeof y !== 'number' || y < 2000 || y > 2100 || typeof m !== 'number' || m < 1 || m > 12) {
-    addLine(box, '⚠️ 年月が読み取れないコードがありました(year は 2000〜2100、month は 1〜12 の数字が必要です)');
+    addLine(box, '年月が読み取れないコードがありました(year は 2000〜2100、month は 1〜12 の数字が必要です)', 'triangle-alert');
     return { ok: false, error: true };
   }
   if (!data.shifts || typeof data.shifts !== 'object' || Array.isArray(data.shifts)) {
-    addLine(box, '⚠️ ' + y + '年' + m + '月分: シフトのデータ(shifts)が入っていません');
+    addLine(box, '' + y + '年' + m + '月分: シフトのデータ(shifts)が入っていません', 'triangle-alert');
     return { ok: false, error: true };
   }
 
   /* 名前の照合(他人の行の誤読み防止) */
   var myName = state.settings.userName.trim();
   if (myName && typeof data.name === 'string' && data.name.trim() && data.name.trim() !== myName) {
-    var okName = confirm('⚠️ 注意: このコード(' + y + '年' + m + '月分)は「' + data.name + '」さんの行を読んだもののようです。\nあなたの登録名は「' + myName + '」です。\n\n別の人のシフトかもしれません。それでも取り込みますか?');
+    var okName = confirm('注意: このコード(' + y + '年' + m + '月分)は「' + data.name + '」さんの行を読んだもののようです。\nあなたの登録名は「' + myName + '」です。\n\n別の人のシフトかもしれません。それでも取り込みますか?');
     if (!okName) {
       addLine(box, y + '年' + m + '月分: 取り込みを中止しました(データは変更されていません)');
       return { ok: false };
@@ -6448,7 +5618,7 @@ function importOne(data, box) {
   }
 
   if (count === 0 && unclearDays.length === 0) {
-    addLine(box, '⚠️ ' + y + '年' + m + '月分: 取り込める日が1日もありませんでした。コードの中身を確認してください');
+    addLine(box, '' + y + '年' + m + '月分: 取り込める日が1日もありませんでした。コードの中身を確認してください', 'triangle-alert');
     return { ok: false, error: true };
   }
 
@@ -6493,19 +5663,19 @@ function importOne(data, box) {
   });
 
   /* 結果表示(すべて文字として追加。問題1) */
-  addLine(box, '✅ ' + y + '年' + m + '月のシフトを取り込みました(' + count + '日ぶん)');
+  addLine(box, '' + y + '年' + m + '月のシフトを取り込みました(' + count + '日ぶん)', 'circle-check');
   if (newTypes.length) {
-    addLine(box, '🆕 新しいシフトを追加しました: ' + newTypes.join('・') + '(色は自動で付けました)');
+    addLine(box, '新しいシフトを追加しました: ' + newTypes.join('・') + '(色は自動で付けました)', 'plus');
   }
   if (unclearDays.length) {
-    addLine(box, '⚠️ 読み取れなかった日: ' + unclearDays.join('日・') + '日 → 「?」で表示しています。紙のシフト表で確認してください');
+    addLine(box, '読み取れなかった日: ' + unclearDays.join('日・') + '日 → 「?」で表示しています。紙のシフト表で確認してください', 'triangle-alert');
   }
   if (skipped.length) {
-    addLine(box, '⚠️ 取り込めなかった項目: ' + skipped.join('、') + '(この月にない日にちなど)');
+    addLine(box, '取り込めなかった項目: ' + skipped.join('、') + '(この月にない日にちなど)', 'triangle-alert');
   }
   if (overlap.length) {
-    addLine(box, '📌 ' + overlap.map(function (d) { return m + '/' + d; }).join('・') +
-      ' にスタンプが残っています(希望が通ったか見比べられます)');
+    addLine(box, '' + overlap.map(function (d) { return m + '/' + d; }).join('・') +
+      ' にスタンプが残っています(希望が通ったか見比べられます)', 'info');
     var btn = document.createElement('button');
     btn.className = 'btn sub small';
     btn.style.marginTop = '6px';
@@ -6556,7 +5726,7 @@ $('do-import').addEventListener('click', function () {
   /* 月ごとに順番に取り込む(2個のコードにも対応。問題3) */
   var box = resetResult('import-result', false);
   if (repairedAny) {
-    addLine(box, '🔧 コードの小さな書き間違い(末尾のカンマ)を自動で直して取り込みました');
+    addLine(box, 'コードの小さな書き間違い(末尾のカンマ)を自動で直して取り込みました', 'wrench');
   }
   var okList = [];
   var hadError = false;
@@ -6590,8 +5760,7 @@ function renderTypeList() {
   state.shiftTypes.forEach(function (t) {
     var el = document.createElement('span');
     el.className = 'type-item';
-    el.textContent = t.label;
-    el.style.background = t.color;
+    put(el, [colorDot(t.color), t.label]);
     list.appendChild(el);
   });
 }
@@ -6599,6 +5768,7 @@ function renderTypeList() {
 $('save-name').addEventListener('click', function () {
   state.settings.userName = $('user-name').value.trim();
   saveState();
+  updateNameBanner();
   toast(state.settings.userName ? '名前を保存しました: ' + state.settings.userName : '名前を空にしました');
 });
 
@@ -6682,7 +5852,7 @@ function renderStampDefList() {
        (行全体を対象にすると縦スクロールを邪魔するため) */
     var handle = document.createElement('span');
     handle.className = 'sd-handle';
-    handle.textContent = '⠿';
+    handle.appendChild(ic('grip-vertical'));
     handle.setAttribute('aria-hidden', 'true');
     attachStampDragHandle(handle, row);
     row.appendChild(handle);
@@ -6693,28 +5863,19 @@ function renderStampDefList() {
     row.appendChild(name);
 
     /* 指が使いにくい環境用の1つずつ移動(アクセシビリティの保険) */
-    var up = document.createElement('button');
-    up.className = 'sd-move';
-    up.textContent = '▲';
-    up.setAttribute('aria-label', def.label + ' を1つ上へ');
+    var up = iconButton('chevron-up', def.label + ' を1つ上へ', 'sd-move');
     up.disabled = (idx === 0);
     up.addEventListener('click', function () { moveStampDef(idx, idx - 1); });
     row.appendChild(up);
-    var down = document.createElement('button');
-    down.className = 'sd-move';
-    down.textContent = '▼';
-    down.setAttribute('aria-label', def.label + ' を1つ下へ');
+    var down = iconButton('chevron-down', def.label + ' を1つ下へ', 'sd-move');
     down.disabled = (idx === state.stampDefs.length - 1);
     down.addEventListener('click', function () { moveStampDef(idx, idx + 1); });
     row.appendChild(down);
 
-    var ren = document.createElement('button');
-    ren.textContent = '名前変更';
+    var ren = iconButton('pencil', def.label + ' の名前を変える');
     ren.addEventListener('click', function () { renameStampDef(idx); });
     row.appendChild(ren);
-    var del = document.createElement('button');
-    del.className = 'sd-del';
-    del.textContent = '削除';
+    var del = iconButton('trash-2', def.label + ' を削除する', 'del');
     del.addEventListener('click', function () { deleteStampDef(idx); });
     row.appendChild(del);
     list.appendChild(row);
@@ -6794,15 +5955,20 @@ function renderBodyCard(day) {
   var w10 = currentWeight();
   var p = state.diet.profile;
   var bmi = calcBmi(w10, p.heightCm);
-  $('diet-bmi').textContent = 'BMI ' + bmi.toFixed(1) + ' / ' + bmiCategory(bmi);
+  function big(id, num, unit) {
+    var u = document.createElement('small');
+    u.textContent = unit;
+    put($(id), [num, unit && u]);
+  }
+  big('diet-bmi', bmi.toFixed(1), '');
+  $('diet-bmi-cat').textContent = bmiCategory(bmi);
   var tw = targetWeight10();
   var remain = w10 - tw;
-  if (remain <= 0) {
-    $('diet-remain').textContent = '🎉 目標に届きました';
-  } else {
-    $('diet-remain').textContent = '目標(BMI' + (p.goalBmi / 10) + ' = ' + fmt1(tw) + 'kg)まで あと ' + fmt1(remain) + 'kg';
-  }
-  $('diet-energy').textContent = '基礎代謝 約' + calcBmr(w10).toLocaleString() + ' kcal / 1日の消費目安 約' + calcTdee(w10).toLocaleString() + ' kcal';
+  if (remain <= 0) big('diet-remain', '達成', '');
+  else big('diet-remain', fmt1(remain), 'kg');
+  $('diet-goal').textContent = '目標 ' + fmt1(tw) + 'kg';
+  big('diet-tdee', calcTdee(w10).toLocaleString(), '');
+  $('diet-energy').textContent = '目標BMI ' + (p.goalBmi / 10) + ' ・ 基礎代謝 約' + calcBmr(w10).toLocaleString() + ' kcal';
 }
 
 /* メーター4本(カロリー・P・F・C)とスタンプ */
@@ -6823,7 +5989,7 @@ function renderDietMeters(ym, d) {
     head.className = 'meter-head';
     var n = document.createElement('span');
     n.className = 'meter-name';
-    n.textContent = (done ? '✓ ' : '') + name;
+    put(n, [done && ic('check'), name]);
     var v = document.createElement('span');
     v.textContent = (unit === 'kcal')
       ? (gotVal + ' / ' + targetVal + ' kcal')
@@ -6851,11 +6017,11 @@ function renderDietMeters(ym, d) {
     exKcal > 0 ? '+ 運動 ' + exKcal + 'kcal' : '');
   /* P は目標の90%で達成。届いていないときは「あと◯g」とだけ書く(責める表現にしない) */
   addMeter('P たんぱく質', got.p, tp.p, st.live.p, 'g',
-    st.live.p ? '' : 'あと ' + fmt1(Math.max(0, st.live.need.p - got.p)) + 'g で 🥩');
+    st.live.p ? '' : 'あと ' + fmt1(Math.max(0, st.live.need.p - got.p)) + 'g');
   addMeter('F 脂質', got.f, tp.f, st.live.f, 'g',
-    st.live.f ? '' : 'あと ' + fmt1(Math.max(0, st.live.need.f - got.f)) + 'g で 🥑');
+    st.live.f ? '' : 'あと ' + fmt1(Math.max(0, st.live.need.f - got.f)) + 'g');
   addMeter('C 炭水化物', got.c, tp.c, st.live.c, 'g',
-    st.live.c ? '' : (got.c < st.live.need.cLow ? 'あと ' + fmt1(st.live.need.cLow - got.c) + 'g で 🍚' : ''));
+    st.live.c ? '' : (got.c < st.live.need.cLow ? 'あと ' + fmt1(st.live.need.cLow - got.c) + 'g' : ''));
 
   renderDietStamps(ym, d, st);
 }
@@ -6866,18 +6032,18 @@ function renderDietStamps(ym, d, st) {
   var box = $('diet-stamps');
   box.textContent = '';
   var list = [
-    { key: 'p',    text: '🥩 たんぱく質そろった' },
-    { key: 'f',    text: '🥑 脂質そろった' },
-    { key: 'c',    text: '🍚 炭水化物そろった' },
-    { key: 'kcal', text: '🎯 カロリーそろった' },
-    { key: 'star', text: '🌟 今日はそろいました' }
+    { key: 'p',    text: 'たんぱく質そろった' },
+    { key: 'f',    text: '脂質そろった' },
+    { key: 'c',    text: '炭水化物そろった' },
+    { key: 'kcal', text: 'カロリーそろった' },
+    { key: 'star', text: '今日はそろいました' }
   ];
   var memoKey = ym + '-' + d;
   list.forEach(function (item) {
     if (!st.shown[item.key]) return;
     var el = document.createElement('span');
     el.className = 'diet-stamp' + (item.key === 'star' ? ' star' : '');
-    el.textContent = item.text;
+    put(el, [ic(item.key === 'star' ? 'star' : 'check'), item.text]);
     var animKey = memoKey + '|' + item.key;
     if (!dietStampAnimShown[animKey]) {
       dietStampAnimShown[animKey] = 'pending';   /* 初回描画では光らせない */
@@ -7007,9 +6173,9 @@ function renderDietHabits(ym, d) {
       var explicit = getHabitState(ym, d, h.id);
       var st = getHabitDisplayState(ym, d, h.id);
       doneBtn.className = 'rec-btn' + (st === 'done' ? ' is-done' : '');
-      doneBtn.textContent = st === 'done' ? '✓ 済' : '済';
+      put(doneBtn, [st === 'done' && ic('check'), '済']);
       restBtn.className = 'rec-btn rec-btn-moon' + (st === 'rest' ? ' is-rest' : '');
-      restBtn.textContent = '🌙';
+      put(restBtn, [ic('moon')]);
       doneBtn.setAttribute('aria-label', h.label + ' を済にする');
       restBtn.setAttribute('aria-label', h.label + ' を休みにする');
       autoNote.textContent = (h.id === 'h5' && explicit === null && st === 'done') ? '(体重の記録から自動)' : '';
@@ -7060,7 +6226,7 @@ function renderDietHabitSettings() {
   });
 }
 
-/* 食品の並べ替え(2026-12-24)。つまみ(≡)を押したまま上下に動かすと、通り過ぎた食品と入れ替わる。
+/* 食品の並べ替え(2026-12-24)。つまみを押したまま上下に動かすと、通り過ぎた食品と入れ替わる。
    動かしている食品そのものは DOM から外さず、まわりの食品のほうを移す(外すと指の追跡が切れる端末があるため)。
    画面の端まで持っていくと、シートが自動でスクロールする。指を離したときに1回だけ保存する */
 function startFoodDrag(item, ev, onDone) {
@@ -7076,7 +6242,7 @@ function startFoodDrag(item, ev, onDone) {
   }
   function tick() {
     var r = sheet.getBoundingClientRect(), edge = 70;
-    var v = y < r.top + edge ? -8 : y > r.bottom - edge ? 8 : 0;
+    var v = y < r.top + edge + 60 ? -8 : y > r.bottom - edge ? 8 : 0;
     if (v) { sheet.scrollTop += v; place(); }
     raf = requestAnimationFrame(tick);
   }
@@ -7127,7 +6293,7 @@ function renderDietFoods(ym, d) {
   if (allDone) {
     var doneMsg = document.createElement('div');
     doneMsg.className = 'diet-remain-heading';
-    doneMsg.textContent = '今日はそろいました 🌟 ここからは好きに選んでください';
+    doneMsg.textContent = '今日はそろいました。ここからは好きに選んでください';
     wrap.appendChild(doneMsg);
   }
   foods.forEach(function (f) {
@@ -7137,7 +6303,7 @@ function renderDietFoods(ym, d) {
     var handle = document.createElement('button');
     handle.type = 'button';
     handle.className = 'food-handle';
-    handle.textContent = '≡';
+    handle.appendChild(ic('grip-vertical'));
     handle.setAttribute('aria-label', f.name + ' の並べ替え(押したまま上下に動かす)');
     handle.addEventListener('pointerdown', function (ev) {
       if (ev.button > 0 || wrap.querySelector('.dragging')) return;
@@ -7147,8 +6313,12 @@ function renderDietFoods(ym, d) {
     item.appendChild(handle);
     var n = meals[f.id] || 0;
 
+    if (n > 0) item.className += ' on';
+    var main = document.createElement('div');
+    main.className = 'food-main';
+    item.appendChild(main);
     var btn = document.createElement('button');
-    btn.className = 'food-btn' + (n > 0 ? ' on' : '');
+    btn.className = 'food-btn';
     var nameEl = document.createElement('span');
     nameEl.textContent = f.name;                       /* textContent で表示(XSS対策) */
     btn.appendChild(nameEl);
@@ -7163,41 +6333,46 @@ function renderDietFoods(ym, d) {
     }
     sub.textContent = subText;
     btn.appendChild(sub);
-    if (n > 0) {
-      var cnt = document.createElement('span');
-      cnt.className = 'food-count';
-      cnt.textContent = n + '個';
-      btn.appendChild(cnt);
-    }
     btn.addEventListener('click', function () { addFoodCount(ym, d, f.id, 1); });
-    item.appendChild(btn);
+    main.appendChild(btn);
 
-    if (n > 0) {
-      var x = document.createElement('button');
-      x.className = 'food-x';
-      x.textContent = '✕';
-      x.setAttribute('aria-label', f.name + ' を0に戻す');
-      x.addEventListener('click', function (ev) { ev.stopPropagation(); setFoodCount(ym, d, f.id, 0); });
-      btn.appendChild(x);
-    }
+    var gramRow = document.createElement('div');
+    gramRow.className = 'food-grams';
     var g = document.createElement('button');
     g.className = 'food-g';
-    g.textContent = 'g';
+    g.textContent = 'グラムで入力';
     g.setAttribute('aria-label', f.name + ' をグラムで記録する');
-    g.addEventListener('click', function (ev) { ev.stopPropagation(); askGrams(ym, d, f); });
-    btn.appendChild(g);
-
+    g.addEventListener('click', function () { askGrams(ym, d, f); });
+    gramRow.appendChild(g);
     if (grams[f.id]) {
-      var chips = document.createElement('div');
-      chips.className = 'food-gram-chips';
       var chip = document.createElement('button');
       chip.className = 'gram-chip';
-      chip.textContent = '+' + fmt1(grams[f.id]) + 'g ✕';
+      put(chip, ['+' + fmt1(grams[f.id]) + 'g', ic('x')]);
       chip.setAttribute('aria-label', f.name + ' のグラム記録を取り消す');
       chip.addEventListener('click', function () { setFoodGrams(ym, d, f.id, 0); });
-      chips.appendChild(chip);
-      item.appendChild(chips);
+      gramRow.appendChild(chip);
     }
+    main.appendChild(gramRow);
+
+    /* 右側の − 個数 ＋。0個のときは ＋ だけ */
+    var step = document.createElement('div');
+    step.className = 'stepper';
+    function stepBtn(icon, label, delta) {
+      var b = document.createElement('button');
+      b.setAttribute('aria-label', f.name + label);
+      b.appendChild(ic(icon));
+      b.addEventListener('click', function () { setFoodCount(ym, d, f.id, n + delta); });
+      step.appendChild(b);
+    }
+    if (n > 0) {
+      stepBtn('minus', ' を1つ減らす', -1);
+      var cnt = document.createElement('span');
+      cnt.className = 'food-count';
+      cnt.textContent = String(n);
+      step.appendChild(cnt);
+    }
+    stepBtn('plus', ' を1つ増やす', 1);
+    item.appendChild(step);
     wrap.appendChild(item);
   });
 }
@@ -7326,6 +6501,8 @@ function renderDietGraph() {
   cv.width = Math.round(cssW * ratio);
   cv.height = Math.round(cssH * ratio);
   cv.style.height = cssH + 'px';
+  var css = getComputedStyle(document.documentElement);
+  function token(name) { return css.getPropertyValue(name).trim(); }
   var ctx = cv.getContext('2d');
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
@@ -7333,7 +6510,7 @@ function renderDietGraph() {
 
   if (!data.length) {
     note.textContent = 'まだ記録がありません。「今日」タブで体重を記録すると、ここに現れます。';
-    ctx.fillStyle = '#8a8577';
+    ctx.fillStyle = token('--ink-2');
     ctx.font = '13px sans-serif';
     ctx.fillText('まだ記録がありません', 12, cssH / 2);
     return;
@@ -7358,8 +6535,8 @@ function renderDietGraph() {
   function yAt(v) { return padT + h - ((v - minV) / (maxV - minV)) * h; }
 
   /* 目盛り(横線と数字) */
-  ctx.strokeStyle = '#e5ded0'; ctx.lineWidth = 1;
-  ctx.fillStyle = '#8a8577'; ctx.font = '10px sans-serif';
+  ctx.strokeStyle = token('--line'); ctx.lineWidth = 1;
+  ctx.fillStyle = token('--ink-2'); ctx.font = '10px sans-serif';
   for (var i = 0; i <= 4; i++) {
     var v = minV + (maxV - minV) * i / 4;
     var yy = yAt(v);
@@ -7369,13 +6546,13 @@ function renderDietGraph() {
   /* 目標体重の線(淡い金の点線) */
   if (tw >= minV && tw <= maxV) {
     ctx.save();
-    ctx.strokeStyle = '#c9a227';
+    ctx.strokeStyle = token('--accent');
     ctx.setLineDash([4, 3]);
     ctx.beginPath(); ctx.moveTo(padL, yAt(tw)); ctx.lineTo(padL + w, yAt(tw)); ctx.stroke();
     ctx.restore();
   }
   /* 折れ線(増えた区間も減った区間も同じ色。下向き矢印や赤は使わない) */
-  ctx.strokeStyle = '#3a4470'; ctx.lineWidth = 2;
+  ctx.strokeStyle = token('--primary'); ctx.lineWidth = 2;
   ctx.beginPath();
   data.forEach(function (p, i) {
     var x = xAt(i), y = yAt(p.w);
@@ -7383,14 +6560,14 @@ function renderDietGraph() {
   });
   ctx.stroke();
   /* 点(記録のある日だけ) */
-  ctx.fillStyle = '#3a4470';
+  ctx.fillStyle = token('--primary');
   data.forEach(function (p, i) {
     var x = xAt(i), y = yAt(p.w);
     ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
     dietGraphPoints.push({ x: x, y: y, p: p });
   });
   /* 端の日付 */
-  ctx.fillStyle = '#8a8577'; ctx.font = '10px sans-serif';
+  ctx.fillStyle = token('--ink-2'); ctx.font = '10px sans-serif';
   ctx.fillText(data[0].m + '/' + data[0].d, padL, cssH - 6);
   if (data.length > 1) {
     var lastP = data[data.length - 1];
@@ -7459,7 +6636,7 @@ function dietRow(labelText, valueText, buttons, extraClass) {
   (buttons || []).forEach(function (b) {
     var btn = document.createElement('button');
     btn.textContent = b.text;
-    if (b.cls) btn.className = b.cls;
+    btn.className = 'text-btn' + (b.cls ? ' ' + b.cls : '');
     btn.addEventListener('click', b.onClick);
     row.appendChild(btn);
   });
@@ -7481,16 +6658,16 @@ function renderDietSettings() {
     row.className = 'diet-row';
     var lab = document.createElement('span');
     lab.className = 'dr-label';
-    lab.textContent = (f.fav ? '★ ' : '') + f.name;
+    lab.textContent = f.name;
     var sub = document.createElement('span');
     sub.className = 'dr-auto';
     sub.textContent = ' ' + foodUnitLabel(f) + '=' + f.unitGrams + 'g / ' + f.kcal + 'kcal P' + fmt1(f.p) + ' F' + fmt1(f.f) + ' C' + fmt1(f.c);
     lab.appendChild(sub);
     row.appendChild(lab);
 
-    var favBtn = document.createElement('button');
-    favBtn.textContent = f.fav ? '★' : '☆';
-    favBtn.setAttribute('aria-label', f.name + ' のよく食べる印を切り替える');
+    var favBtn = iconButton('star', f.name + ' のよく食べる印を切り替える');
+    favBtn.setAttribute('aria-pressed', String(!!f.fav));
+    if (f.fav) put(favBtn, [ic('star', 'fill')]);
     favBtn.addEventListener('click', function () {
       state.diet.foods[idx].fav = !state.diet.foods[idx].fav;
       /* ★を付けたら一番上へ(2026-12-24 から並びは手で変えられるので、★を外しても動かさない) */
@@ -7499,14 +6676,11 @@ function renderDietSettings() {
     });
     row.appendChild(favBtn);
 
-    var editBtn = document.createElement('button');
-    editBtn.textContent = '編集';
+    var editBtn = iconButton('pencil', f.name + ' を編集する');
     editBtn.addEventListener('click', function () { editFood(idx); });
     row.appendChild(editBtn);
 
-    var delBtn = document.createElement('button');
-    delBtn.className = 'dr-del';
-    delBtn.textContent = '削除';
+    var delBtn = iconButton('trash-2', f.name + ' を削除する', 'del');
     delBtn.addEventListener('click', function () {
       if (!confirm('食品「' + f.name + '」を消しますか?\n(これまでの記録はそのまま残ります)')) return;
       state.diet.foods.splice(idx, 1);
@@ -7714,10 +6888,7 @@ function renderRecurringList() {
     });
     row.appendChild(toggle);
 
-    var del = document.createElement('button');
-    del.className = 'rc-del';
-    del.textContent = '削除';
-    del.setAttribute('aria-label', r.label + ' を削除する');
+    var del = iconButton('trash-2', r.label + ' を削除する', 'del');
     del.addEventListener('click', function () {
       if (!confirm('繰り返し予定「' + r.label + '」を削除しますか?\n(カレンダーに出なくなります。手で押したスタンプは消えません)')) return;
       state.recurring.splice(idx, 1);
@@ -7886,7 +7057,7 @@ function deleteStampDef(idx) {
 /* ================= バックアップ ================= */
 function showBackupResult(text, isError) {
   var box = resetResult('backup-result', isError);
-  addLine(box, text);
+  addLine(box, text, isError ? 'triangle-alert' : 'circle-check');
 }
 
 $('backup-out').addEventListener('click', function () {
@@ -7993,9 +7164,9 @@ $('backup-restore').addEventListener('click', function () {
   renderRecurringList();
   /* 成否を1つの文にまとめて出す(2026-10-03 小問題4) */
   if (restoreSaved) {
-    showBackupResult('✅ 復元しました。', false);
+    showBackupResult('復元しました。', false);
   } else {
-    showBackupResult('⚠ 復元した内容は画面に出ていますが、この端末には保存できませんでした。アプリを閉じると消えます。空き容量やプライベートモード(シークレットモード)を確認してから、もう一度読み込んでください。', true);
+    showBackupResult('復元した内容は画面に出ていますが、この端末には保存できませんでした。アプリを閉じると消えます。空き容量やプライベートモード(シークレットモード)を確認してから、もう一度読み込んでください。', true);
   }
   render();
 });
@@ -8003,7 +7174,12 @@ $('backup-restore').addEventListener('click', function () {
 /* ================= 全データ消去(問題13) ================= */
 $('reset-all').addEventListener('click', function () {
   if (!confirm('本当に全データ(シフト・スタンプ・名前・運動予定・メモ・食事)を消しますか?\n運動予定(休館日・筋トレの記録)・自分で書いたメモ・食事や体重の記録も消えます。')) return;
-  if (!confirm('バックアップは取りましたか?\n「OK」を押すと元に戻せません。')) return;
+  $('reset-confirm').className = 'show';   /* 最後の確認は、この下に赤いボタンで出す */
+  $('reset-confirm').scrollIntoView({ block: 'nearest' });
+});
+$('reset-cancel').addEventListener('click', function () { $('reset-confirm').className = ''; });
+$('reset-go').addEventListener('click', function () {
+  $('reset-confirm').className = '';
   try { localStorage.removeItem(STORE_KEY); } catch (e) {}
   state = defaultState();
   /* まっさらな初期状態にしたので「壊れた保存データ」の印は外す(外さないと下の入れ替えが止まる) */
@@ -8033,7 +7209,7 @@ $('reset-all').addEventListener('click', function () {
   if (resetSaved) {
     showBackupResult('全データを消去しました。最初の状態に戻っています。', false);
   } else {
-    showBackupResult('⚠ 全データを消去しました。ただし最初の状態をこの端末に保存できませんでした。画面には出ていますが端末には残っていません。空き容量やプライベートモード(シークレットモード)を確認してください。', true);
+    showBackupResult('全データを消去しました。ただし最初の状態をこの端末に保存できませんでした。画面には出ていますが端末には残っていません。空き容量やプライベートモード(シークレットモード)を確認してください。', true);
   }
   render();
 });
@@ -8139,17 +7315,6 @@ function syncFeelcycleFromMail() {
   var t = new Date();
   selected = { y: cur.y, m: cur.m, d: t.getDate() };
   render();
-  /* 名前が未登録なら設定シートを自動で開いて入力を促す(問題8) */
-  if (!state.settings.userName) {
-    $('user-name').value = '';
-    renderTypeList();
-    renderStampDefList();
-    renderRecurringList();
-    $('backup-result').className = 'result-box';
-    openSheet('settings');
-    $('user-name').focus();
-    toast('最初にシフト表上のお名前を登録してください(この端末の中だけに保存されます)');
-  }
   syncFeelcycleFromMail();
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') syncFeelcycleFromMail();
