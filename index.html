@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-25-22 -->
+<!-- shift-calendar build 2026-12-25-23 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -120,7 +120,9 @@
   #past-toggle { color: var(--ink-3); }
   #past-toggle[aria-pressed=true] { color: var(--primary); }
   .cell-item { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; font-size: 11.5px; line-height: 14px; white-space: nowrap; color: var(--ink-2); }
-  .cell-item.shift { color: var(--ink); font-weight: 600; }
+  /* シフトは共有モードと同じ色の背景付き(2026-12-25)。スタンプなどのメモは今までどおり点と文字 */
+  .cell-item.shift { justify-content: center; margin-bottom: 1px; padding: 1px 0; border: 1px solid transparent; border-radius: var(--radius-s); color: var(--primary-ink); font-weight: 700; line-height: 16px; }
+  .cell-item.shift.sk-day { border-color: var(--line); color: var(--ink); }   /* 日勤は背景が暗いので文字を明るくする */
   .cell-item .t { min-width: 0; overflow: hidden; }
   .dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--ink-3); }
   .cell-more { position: absolute; top: 4px; right: 3px; font-size: 11.5px; line-height: 16px; color: var(--ink-2); }
@@ -353,6 +355,7 @@
   /* ===== 筋トレ記録(運動予定シートの上に重なる) ===== */
   /* 部位ごとに色つきの枠で囲み、大きい名前を付ける(2026-12-25) */
   .mex-group { --h: 35; margin: 0 0 12px; padding: 0 10px 10px; border: 2px solid hsl(var(--h) 55% 45%); border-radius: var(--radius-m); overflow: hidden; }
+  .mex-group.off { filter: grayscale(1); opacity: .5; }
   .mex-group-head { margin: 0 -10px 10px; padding: 5px 12px; background: hsl(var(--h) 70% 72%); color: #050A12; font-size: 18px; font-weight: 700; line-height: 1.3; }
   .mex-btn-list { display: flex; flex-wrap: wrap; gap: 8px; }
   .mex-break { flex: 0 0 100%; height: 0; margin-top: -8px; }
@@ -1055,7 +1058,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-25-22';
+var APP_BUILD = '2026-12-25-23';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -3371,7 +3374,7 @@ function render() {
         var sh = normShift(monthShifts[String(dayNum)]);
         if (sh) {
           var unknown = sh.label === UNKNOWN_LABEL;
-          items.push({ text: unknown ? '?' : cellShort(sh.label), color: typeColor(sh.label), cls: ' shift' });
+          items.push({ text: unknown ? '?' : cellShort(sh.label), cls: ' shift ' + (unknown ? 'sk-day' : 'sk-' + shareKindOf(sh.label).id) });
           names.push(unknown ? '不明' : sh.label);
         }
         var stamped = (Array.isArray(monthStamps[String(dayNum)]) ? monthStamps[String(dayNum)] : [])
@@ -3392,7 +3395,7 @@ function render() {
           var t = document.createElement('span');
           t.className = 't';
           t.textContent = it.text;
-          cell.appendChild(put(line, [colorDot(it.color), t]));
+          cell.appendChild(put(line, [it.cls ? null : colorDot(it.color), t]));   /* シフトは点ではなく背景の色で見分ける */
         });
         if (items.length > 2) {
           var more = document.createElement('div');
@@ -4960,11 +4963,11 @@ $('mex-modal-back').addEventListener('click', function (ev) {
 var MEX_GROUPS = [
   { label: 'むね',   hue: 350, test: /^胸/ },
   { label: 'せなか', hue: 215, test: /^背/ },
-  { label: 'あし',   hue: 140, test: /^[脚足]/ },
+  { label: '脚',     hue: 140, test: /^[脚足]/ },
   { label: 'その他', hue: 35, test: /./ }
 ];
-/* 部位は、見分けやすいようにひらがなで出す(2026-12-25)。保存してある文字は漢字のまま変えない */
-function partKana(t) { return t.replace(/^胸/, 'むね').replace(/^背中/, 'せなか').replace(/^[脚足]/, 'あし'); }
+/* 胸と背中は、見分けやすいようにひらがなで出す(2026-12-25)。脚は1文字の漢字のまま。保存してある文字は漢字のまま変えない */
+function partKana(t) { return t.replace(/^胸/, 'むね').replace(/^背中/, 'せなか'); }
 function mexGroupIndexOf(def) {
   var part = def.part || '';
   for (var i = 0; i < MEX_GROUPS.length - 1; i++) {
@@ -4985,11 +4988,15 @@ function renderMexExerciseButtons() {
     if (def.hidden === true) return;
     groups[mexGroupIndexOf(def)].push(def);
   });
+  /* その日の部位だけ色を残し、ほかはグレーにする(押せるのはそのまま。2026-12-25)。
+     記録があれば記録した部位、無ければ予定の部位。どちらも無い日は全部に色を付ける */
+  var todays = (loggedMusclePartsOf(mexState.dateStr) || recommendMusclePart(mexState.dateStr)).split('・');
   groups.forEach(function (defs, gi) {
     if (!defs.length) return;
     var g = MEX_GROUPS[gi];
     var box = document.createElement('div');
-    box.className = 'mex-group';
+    var picked = defs.some(function (d) { return d.id === mexState.exerciseId; });
+    box.className = 'mex-group' + (todays[0] && todays.indexOf(g.label) < 0 && !picked ? ' off' : '');
     box.style.setProperty('--h', String(g.hue));
     var head = document.createElement('div');
     head.className = 'mex-group-head';
@@ -5020,7 +5027,7 @@ function renderMexExerciseButtons() {
       }
       btn.addEventListener('click', function () { selectMexExercise(def.id); });
       row.appendChild(btn);
-      if (def.id === 'bulgarian') {   /* あしの1段目はブルガリアンだけ。ほかは2段目から(2026-12-25) */
+      if (def.id === 'bulgarian') {   /* 脚の1段目はブルガリアンだけ。ほかは2段目から(2026-12-25) */
         var br = document.createElement('span');
         br.className = 'mex-break';
         row.appendChild(br);
@@ -5221,6 +5228,7 @@ function renderMexLogList() {
       renderMexLogList();
       /* セット番号が変わるので、種目を選んでいれば前回の表示とピッカーも合わせ直す */
       if (mexState.exerciseId) selectMexExercise(mexState.exerciseId);
+      else renderMexExerciseButtons();
       updateExerciseCounts();
       updateMuscleGapNote(); /* 13章: 取り消しでも同じく更新する(消した結果また空くことがある) */
       toast('記録を削除しました');
