@@ -270,6 +270,7 @@
   .mpp-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 8px; padding: 0 12px; border: 1px solid var(--line); border-left: 6px solid hsl(var(--h) 50% 50%); border-radius: var(--radius-s); background: var(--surface); font-size: 14px; text-align: left; }
   .mpp-row.next { font-size: 15px; }
   .mpp-row .mpp-name, .mpp-row .mpp-el { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; white-space: nowrap; }
+  .mpp-row .mpp-name { padding: 2px 8px; border-radius: var(--radius-s); background: hsl(var(--h) 70% 72%); color: #050A12; }
   .mpp-row .mpp-pre, .mpp-row .mpp-more { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
   .mpp-row .mpp-more { margin-left: auto; display: inline-flex; align-items: center; }
   .mpp-row.warn .mpp-el { padding: 0 4px; border-radius: var(--radius-s); background: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--warn); }
@@ -291,6 +292,7 @@
   .ex-sum { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
   .ex-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius-m); background: var(--surface-2); font-size: 12px; white-space: nowrap; }
   .ex-chip.done { background: var(--ok); color: var(--primary-ink); font-weight: 600; }
+  .ex-chip.part { background: hsl(var(--h) 45% 24%); color: hsl(var(--h) 90% 88%); font-weight: 600; }
   .ex-chip.ng { background: var(--danger-soft); color: var(--danger); font-weight: 600; }
   .ex-chip.mus-open { position: relative; }
   .ex-chip.mus-open::after { content: ''; position: absolute; inset: -12px -4px; }
@@ -349,8 +351,9 @@
   .rec-btn.moon { animation: rec-moon-rise .6s ease-out; }
 
   /* ===== 筋トレ記録(運動予定シートの上に重なる) ===== */
-  .mex-group { --h: 35; margin: 0 0 12px; }
-  .mex-group-head { margin-bottom: 8px; padding-left: 8px; border-left: 6px solid hsl(var(--h) 50% 50%); font-size: 14px; font-weight: 700; line-height: 1.3; }
+  /* 部位ごとに色つきの枠で囲み、大きい名前を付ける(2026-12-25) */
+  .mex-group { --h: 35; margin: 0 0 12px; padding: 0 10px 10px; border: 2px solid hsl(var(--h) 55% 45%); border-radius: var(--radius-m); overflow: hidden; }
+  .mex-group-head { margin: 0 -10px 10px; padding: 5px 12px; background: hsl(var(--h) 70% 72%); color: #050A12; font-size: 18px; font-weight: 700; line-height: 1.3; }
   .mex-btn-list { display: flex; flex-wrap: wrap; gap: 8px; }
   .mex-group .mex-btn { flex: 0 0 auto; min-height: 44px; padding: 4px 12px; text-align: left; border-radius: var(--radius-m); font-size: 14px; line-height: 1.35;
     border: 1px solid hsl(var(--h) 45% var(--bdl, 40%)); background: hsl(var(--h) 45% var(--bgl, 14%)); color: var(--ink); }
@@ -387,8 +390,8 @@
   .mex-log-list .hint { padding: 12px 4px; }
   .mex-log-row { display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid var(--line); }
   .mex-log-row:last-child { border-bottom: 0; }
-  .mex-log-row .bar { flex: 0 0 auto; width: 4px; height: 24px; border-radius: var(--radius-m); }
-  .mex-log-row .mlr-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .part-tag { flex: 0 0 auto; min-width: 40px; padding: 2px 6px; border-radius: var(--radius-s); background: hsl(var(--h) 70% 72%); color: #050A12; font-size: 12px; font-weight: 700; text-align: center; }
+  .mex-log-row .mlr-name { flex: 1 1 auto; min-width: 0; padding: 4px 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
   .mex-log-row .mlr-val { flex: 0 0 auto; color: var(--ink-2); }
 
   /* ===== 食事 ===== */
@@ -1066,8 +1069,8 @@ var DEFAULT_MUSCLE_EXERCISES = [
   /* 2026-11-26 追加(3種目)。保存済みの端末には migrateAddMuscleEx202611() が足す */
   { id: 'incline_db_bench', name: '30°インクライン',           part: '胸(上部)' },   /* 2026-12-23: 旧名「インクラインベンチダンベル」。ダンベルフライと見分けやすくした */
   { id: 'bench_press',      name: 'ベンチプレス',               part: '胸' },          /* 2026-12-23: 胸の中で一番下へ */
-  { id: 'lat_pulldown',     name: 'ラットプルダウン',           part: '背中' },
-  { id: 'db_back',          name: 'ダンベル背中',               part: '背中' }
+  { id: 'db_back',          name: 'ダンベル背中',               part: '背中' },   /* 2026-12-25: 背中の中で先頭へ */
+  { id: 'lat_pulldown',     name: 'ラットプルダウン',           part: '背中' }
 ];
 var MUSCLE_EX_ADDED_202611 = ['incline_db_bench', 'lat_pulldown', 'db_back'];
 function cloneMuscleExercise(e) {
@@ -1367,6 +1370,8 @@ function sanitizeMigrations(src) {
   if (src.chestTweak202612 === true) out.chestTweak202612 = true;
   /* 2026-12-24: 外ももを脚の一番下へ動かし済みの印 */
   if (src.outerThigh202612 === true) out.outerThigh202612 = true;
+  /* 2026-12-25: ダンベル背中を背中の先頭へ動かし済みの印 */
+  if (src.backOrder202612 === true) out.backOrder202612 = true;
   /* 2026-12-24: 食品2つ(かぼちゃ・大根)を足し済みの印 */
   if (src.foods202612 === true) out.foods202612 = true;
   /* 2026-12-24: 食品の並びを手動にする前に、それまでの見た目(★が先)へそろえ済みの印 */
@@ -1802,6 +1807,35 @@ function migrateOuterThigh202612(quiet) {
   return false;
 }
 
+/* 2026-12-25: ダンベル背中を背中の種目の先頭へ動かす。並びだけで、記録は変えない。1回だけ実行 */
+function migrateBackOrder202612(quiet) {
+  if (stateLoadFailed) return true;
+  if (!state.migrations || typeof state.migrations !== 'object'
+      || Array.isArray(state.migrations)) state.migrations = {};
+  if (state.migrations.backOrder202612 === true) return true;
+  var list = state.exercise && state.exercise.muscleExercises, oldList = null;
+  if (Array.isArray(list)) {
+    var from = -1, first = -1;
+    list.forEach(function (e, i) {
+      if (!e) return;
+      if (e.id === 'db_back') from = i;
+      if (first < 0 && /^背/.test(e.part || '')) first = i;
+    });
+    if (first >= 0 && from > first) {
+      oldList = list.slice();
+      list.splice(first, 0, list.splice(from, 1)[0]);
+    }
+  }
+  state.migrations.backOrder202612 = true;
+  if (saveStateChecked()) return true;
+  state.migrations.backOrder202612 = false;
+  if (oldList) state.exercise.muscleExercises = oldList;   /* 保存できなかったときは次に開いたとき入れ直す */
+  if (quiet !== true) {
+    showSaveWarning('この端末に保存できませんでした。空き容量やプライベートモードを確認してください(次に開いたとき入れ直します)');
+  }
+  return false;
+}
+
 /* 2026-12-23: 「インクラインベンチダンベル」を「30°インクライン」に変え(本人が名前を直していない場合だけ)、
    ベンチプレスを胸の種目の一番下へ動かす。1回だけ実行 */
 function migrateChestTweak202612(quiet) {
@@ -1889,6 +1923,7 @@ migrateFeelToU34();
 migrateAddMuscleEx202611();
 migrateHideLegPress202612();
 migrateOuterThigh202612();
+migrateBackOrder202612();
 migrateChestTweak202612();
 migrateAddFoods202612();
 migrateFoodOrder202612();
@@ -4434,7 +4469,7 @@ function exerciseChipsFor(row, ym, ds) {
   if (didMuscleOn(ds)) out.push({ icon: 'dumbbell', text: loggedMusclePartsOf(ds), cls: ' done', open: true });
   else if (future) {   /* 🌙(休み)にした日は割り当てが無いので何も出ない */
     var part = recommendMusclePart(ds);
-    if (part) out.push({ icon: 'dumbbell', text: part, cls: '' });
+    if (part) out.push({ icon: 'dumbbell', text: part, cls: ' part', hue: MEX_GROUPS.filter(function (g) { return g.label === part; })[0].hue });
   }
   return out;
 }
@@ -4467,6 +4502,7 @@ function buildExerciseRow(row, ym) {
     exerciseChipsFor(row, ym, ds).forEach(function (c) {
       var chip = document.createElement('span');
       chip.className = 'ex-chip' + c.cls + (c.open ? ' mus-open' : '');
+      if (c.hue !== undefined) chip.style.setProperty('--h', c.hue);
       sum.appendChild(put(chip, [ic(c.icon), c.text, c.cls === ' done' && ic('check')]));
     });
   }
@@ -5155,11 +5191,12 @@ function renderMexLogList() {
     setNoById[entry.exerciseId] = (setNoById[entry.exerciseId] || 0) + 1;
     var row = document.createElement('div');
     row.className = 'mex-log-row';
-    if (def) {   /* 部位の色を左の帯で出す(2026-12-23) */
-      var bar = document.createElement('span');
-      bar.className = 'bar';
-      bar.style.background = 'hsl(' + MEX_GROUPS[mexGroupIndexOf(def)].hue + ' 50% 50%)';
-      row.appendChild(bar);
+    if (def) {   /* 部位を色つきの札で出す(2026-12-25。以前は色の帯だけだった) */
+      var g = MEX_GROUPS[mexGroupIndexOf(def)], tag = document.createElement('span');
+      tag.className = 'part-tag';
+      tag.style.setProperty('--h', g.hue);
+      tag.textContent = g.label;
+      row.appendChild(tag);
     }
     var name = document.createElement('span');
     name.className = 'mlr-name';
@@ -7881,6 +7918,7 @@ $('backup-restore').addEventListener('click', function () {
   if (migrateAddMuscleEx202611(true) === false) restoreSaved = false;
   if (migrateHideLegPress202612(true) === false) restoreSaved = false;
   if (migrateOuterThigh202612(true) === false) restoreSaved = false;
+  if (migrateBackOrder202612(true) === false) restoreSaved = false;
   if (migrateChestTweak202612(true) === false) restoreSaved = false;
   if (migrateAddFoods202612(true) === false) restoreSaved = false;
   if (migrateFoodOrder202612(true) === false) restoreSaved = false;
@@ -7924,6 +7962,7 @@ $('reset-go').addEventListener('click', function () {
   if (migrateAddMuscleEx202611(true) === false) resetSaved = false;
   if (migrateHideLegPress202612(true) === false) resetSaved = false;
   if (migrateOuterThigh202612(true) === false) resetSaved = false;
+  if (migrateBackOrder202612(true) === false) resetSaved = false;
   if (migrateChestTweak202612(true) === false) resetSaved = false;
   if (migrateAddFoods202612(true) === false) resetSaved = false;
   if (migrateFoodOrder202612(true) === false) resetSaved = false;
