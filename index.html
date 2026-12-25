@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-25-22 -->
+<!-- shift-calendar build 2026-12-25-23 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -1055,7 +1055,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-25-22';
+var APP_BUILD = '2026-12-25-23';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -4960,11 +4960,11 @@ $('mex-modal-back').addEventListener('click', function (ev) {
 var MEX_GROUPS = [
   { label: 'むね',   hue: 350, test: /^胸/ },
   { label: 'せなか', hue: 215, test: /^背/ },
-  { label: 'あし',   hue: 140, test: /^[脚足]/ },
+  { label: '脚',     hue: 140, test: /^[脚足]/ },
   { label: 'その他', hue: 35, test: /./ }
 ];
-/* 部位は、見分けやすいようにひらがなで出す(2026-12-25)。保存してある文字は漢字のまま変えない */
-function partKana(t) { return t.replace(/^胸/, 'むね').replace(/^背中/, 'せなか').replace(/^[脚足]/, 'あし'); }
+/* 胸と背中は、見分けやすいようにひらがなで出す(2026-12-25)。脚は1文字の漢字のまま。保存してある文字は漢字のまま変えない */
+function partKana(t) { return t.replace(/^胸/, 'むね').replace(/^背中/, 'せなか'); }
 function mexGroupIndexOf(def) {
   var part = def.part || '';
   for (var i = 0; i < MEX_GROUPS.length - 1; i++) {
@@ -5020,7 +5020,7 @@ function renderMexExerciseButtons() {
       }
       btn.addEventListener('click', function () { selectMexExercise(def.id); });
       row.appendChild(btn);
-      if (def.id === 'bulgarian') {   /* あしの1段目はブルガリアンだけ。ほかは2段目から(2026-12-25) */
+      if (def.id === 'bulgarian') {   /* 脚の1段目はブルガリアンだけ。ほかは2段目から(2026-12-25) */
         var br = document.createElement('span');
         br.className = 'mex-break';
         row.appendChild(br);
