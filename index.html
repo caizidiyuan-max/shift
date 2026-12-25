@@ -355,6 +355,7 @@
   .mex-group { --h: 35; margin: 0 0 12px; padding: 0 10px 10px; border: 2px solid hsl(var(--h) 55% 45%); border-radius: var(--radius-m); overflow: hidden; }
   .mex-group-head { margin: 0 -10px 10px; padding: 5px 12px; background: hsl(var(--h) 70% 72%); color: #050A12; font-size: 18px; font-weight: 700; line-height: 1.3; }
   .mex-btn-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mex-break { flex: 0 0 100%; height: 0; margin-top: -8px; }
   .mex-group .mex-btn { flex: 0 0 auto; min-height: 44px; padding: 4px 12px; text-align: left; border-radius: var(--radius-m); font-size: 14px; line-height: 1.35;
     border: 1px solid hsl(var(--h) 45% var(--bdl, 40%)); background: hsl(var(--h) 45% var(--bgl, 14%)); color: var(--ink); }
   .mex-btn .mex-part { display: block; font-size: 12px; opacity: .85; }
@@ -476,7 +477,8 @@
   .road-table th { padding: 6px 4px; font-size: 12px; font-weight: 400; color: var(--ink-2); text-align: right; }
   .road-table td { padding: 8px 4px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
   .road-table th:first-child, .road-table td:first-child { text-align: left; }
-  @media (max-width: 360px) { .mpp-pre { display: none; } .road-table { font-size: 12px; } .weight-show #sleep-len { font-size: 20px; } }
+  @media (max-width: 400px) { .mpp-row .mpp-pre { display: none; } }
+  @media (max-width: 360px) { .mpp-row { gap: 6px; padding: 0 8px; } .mpp-name .ic { display: none; } .ex-chip { gap: 2px; padding: 2px 4px; } .road-table { font-size: 12px; } .weight-show #sleep-len { font-size: 20px; } }
   .road-table .goal td { font-weight: 700; }
   #road-bulk summary { min-height: 44px; display: flex; align-items: center; font-size: 14px; cursor: pointer; }
   .habit-row { flex-wrap: nowrap; padding: 4px 0; border-bottom: 1px solid var(--line); }
@@ -4956,11 +4958,13 @@ $('mex-modal-back').addEventListener('click', function (ev) {
 /* 部位ごとのグループ(2026-12-23)。部位の文字の先頭で振り分け、色(色相)をグループごとに変える。
    グループの中は、細かい部位(「上部」「お尻・もも」など)ごとに濃さを変える */
 var MEX_GROUPS = [
-  { label: '胸',   hue: 350, test: /^胸/ },
-  { label: '背中', hue: 215, test: /^背/ },
-  { label: '脚',   hue: 140, test: /^[脚足]/ },
+  { label: 'むね',   hue: 350, test: /^胸/ },
+  { label: 'せなか', hue: 215, test: /^背/ },
+  { label: 'あし',   hue: 140, test: /^[脚足]/ },
   { label: 'その他', hue: 35, test: /./ }
 ];
+/* 部位は、見分けやすいようにひらがなで出す(2026-12-25)。保存してある文字は漢字のまま変えない */
+function partKana(t) { return t.replace(/^胸/, 'むね').replace(/^背中/, 'せなか').replace(/^[脚足]/, 'あし'); }
 function mexGroupIndexOf(def) {
   var part = def.part || '';
   for (var i = 0; i < MEX_GROUPS.length - 1; i++) {
@@ -5011,11 +5015,16 @@ function renderMexExerciseButtons() {
       if (def.part) {
         var partSpan = document.createElement('span');
         partSpan.className = 'mex-part';
-        partSpan.textContent = def.part;
+        partSpan.textContent = partKana(def.part);
         btn.appendChild(partSpan);
       }
       btn.addEventListener('click', function () { selectMexExercise(def.id); });
       row.appendChild(btn);
+      if (def.id === 'bulgarian') {   /* あしの1段目はブルガリアンだけ。ほかは2段目から(2026-12-25) */
+        var br = document.createElement('span');
+        br.className = 'mex-break';
+        row.appendChild(br);
+      }
     });
     box.appendChild(row);
     list.appendChild(box);
@@ -5537,7 +5546,7 @@ function renderMusclePartPanel() {
     if (r.ds !== null) add('mpp-pre', '前回から');
     add('mpp-el', musclePartElapsedText(r));
     if (i === 0) {
-      add('mpp-more', [musclePartOpen ? '閉じる' : '他の部位', ic(musclePartOpen ? 'chevron-up' : 'chevron-down')]);
+      add('mpp-more', [musclePartOpen ? '閉じる' : 'ほか', ic(musclePartOpen ? 'chevron-up' : 'chevron-down')]);
       row.type = 'button';
       row.setAttribute('aria-expanded', String(musclePartOpen));
       row.addEventListener('click', function () { musclePartOpen = !musclePartOpen; renderMusclePartPanel(); });
