@@ -353,6 +353,7 @@
   /* ===== 筋トレ記録(運動予定シートの上に重なる) ===== */
   /* 部位ごとに色つきの枠で囲み、大きい名前を付ける(2026-12-25) */
   .mex-group { --h: 35; margin: 0 0 12px; padding: 0 10px 10px; border: 2px solid hsl(var(--h) 55% 45%); border-radius: var(--radius-m); overflow: hidden; }
+  .mex-group.off { filter: grayscale(1); opacity: .5; }
   .mex-group-head { margin: 0 -10px 10px; padding: 5px 12px; background: hsl(var(--h) 70% 72%); color: #050A12; font-size: 18px; font-weight: 700; line-height: 1.3; }
   .mex-btn-list { display: flex; flex-wrap: wrap; gap: 8px; }
   .mex-break { flex: 0 0 100%; height: 0; margin-top: -8px; }
@@ -4985,11 +4986,15 @@ function renderMexExerciseButtons() {
     if (def.hidden === true) return;
     groups[mexGroupIndexOf(def)].push(def);
   });
+  /* その日の部位だけ色を残し、ほかはグレーにする(押せるのはそのまま。2026-12-25)。
+     記録があれば記録した部位、無ければ予定の部位。どちらも無い日は全部に色を付ける */
+  var todays = (loggedMusclePartsOf(mexState.dateStr) || recommendMusclePart(mexState.dateStr)).split('・');
   groups.forEach(function (defs, gi) {
     if (!defs.length) return;
     var g = MEX_GROUPS[gi];
     var box = document.createElement('div');
-    box.className = 'mex-group';
+    var picked = defs.some(function (d) { return d.id === mexState.exerciseId; });
+    box.className = 'mex-group' + (todays[0] && todays.indexOf(g.label) < 0 && !picked ? ' off' : '');
     box.style.setProperty('--h', String(g.hue));
     var head = document.createElement('div');
     head.className = 'mex-group-head';
@@ -5221,6 +5226,7 @@ function renderMexLogList() {
       renderMexLogList();
       /* セット番号が変わるので、種目を選んでいれば前回の表示とピッカーも合わせ直す */
       if (mexState.exerciseId) selectMexExercise(mexState.exerciseId);
+      else renderMexExerciseButtons();
       updateExerciseCounts();
       updateMuscleGapNote(); /* 13章: 取り消しでも同じく更新する(消した結果また空くことがある) */
       toast('記録を削除しました');
