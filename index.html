@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-24-21 -->
+<!-- shift-calendar build 2026-12-25-22 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -132,6 +132,8 @@
   .cell-ex .when { min-width: 0; font-size: 11.5px; overflow: hidden; }
   .cell-ex .did { flex: 0 0 auto; display: inline-flex; align-items: center; height: 14px; padding: 0 3px; border-radius: var(--radius-s); background: var(--ok); color: var(--primary-ink); }
 
+  .cell-ex .did.ng { background: var(--danger); }
+
   /* 筋トレの間隔があいたときの知らせ */
   .muscle-gap-note { display: none; }
   .muscle-gap-note.show { display: block; margin-bottom: 4px; }
@@ -214,7 +216,7 @@
   ::placeholder { color: var(--ink-3); font-size: 14px; }
 
   /* 注意・結果のボックス */
-  .notice, .result-box, .ex-orphan-note, .muscle-gap-note, .book-rest-note {
+  .notice, .result-box, .ex-orphan-note, .muscle-gap-note {
     padding: 8px 12px; border-radius: var(--radius-s); background: var(--warn-soft); border-left: 4px solid var(--warn); font-size: 13.5px; line-height: 1.6; color: var(--warn);
   }
   .notice { margin-bottom: 12px; }
@@ -268,6 +270,7 @@
   .mpp-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 8px; padding: 0 12px; border: 1px solid var(--line); border-left: 6px solid hsl(var(--h) 50% 50%); border-radius: var(--radius-s); background: var(--surface); font-size: 14px; text-align: left; }
   .mpp-row.next { font-size: 15px; }
   .mpp-row .mpp-name, .mpp-row .mpp-el { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; white-space: nowrap; }
+  .mpp-row .mpp-name { padding: 2px 8px; border-radius: var(--radius-s); background: hsl(var(--h) 70% 72%); color: #050A12; }
   .mpp-row .mpp-pre, .mpp-row .mpp-more { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
   .mpp-row .mpp-more { margin-left: auto; display: inline-flex; align-items: center; }
   .mpp-row.warn .mpp-el { padding: 0 4px; border-radius: var(--radius-s); background: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--warn); }
@@ -289,17 +292,31 @@
   .ex-sum { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
   .ex-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius-m); background: var(--surface-2); font-size: 12px; white-space: nowrap; }
   .ex-chip.done { background: var(--ok); color: var(--primary-ink); font-weight: 600; }
+  .ex-chip.part { background: hsl(var(--h) 45% 24%); color: hsl(var(--h) 90% 88%); font-weight: 600; }
+  .ex-chip.ng { background: var(--danger-soft); color: var(--danger); font-weight: 600; }
+  .ex-chip.mus-open { position: relative; }
+  .ex-chip.mus-open::after { content: ''; position: absolute; inset: -12px -4px; }
   .ex-chip.off { padding: 2px 0; background: none; color: var(--ink-2); }
   .ex-chev { flex: 0 0 auto; display: inline-flex; color: var(--ink-3); transition: transform .15s ease; }
   .ex-row.open .ex-chev { transform: rotate(180deg); }
   .ex-detail { display: none; padding: 4px 12px 16px 16px; }
   .ex-row.open .ex-detail { display: block; }
-  .ex-log-btn-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .ex-log-btn-row { flex: 1 1 110px; display: flex; }
   .ex-log-btn-row .btn { flex: 1 1 0; margin: 0; padding: 0 8px; white-space: nowrap; }
   .ex-reason { margin-bottom: 8px; font-size: 12px; color: var(--ink-2); }
 
   /* ===== 実施の記録(済 / 休み) ===== */
   .rec-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .feel-lesson { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 12px;
+    border: 1px solid var(--line); border-radius: var(--radius-m); background: none; color: var(--ink); font-size: 14px; text-align: left; }
+  .fl-when, .fl-state { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .fl-state { color: var(--ink-2); font-weight: 600; }
+  .feel-lesson.did { border-color: var(--ok); }
+  .feel-lesson.did .fl-state { color: var(--ok); }
+  .feel-lesson.ng { border-color: var(--danger); background: var(--danger-soft); }
+  .feel-lesson.ng .fl-when { color: var(--ink-2); text-decoration: line-through; }
+  .feel-lesson.ng .fl-state { color: var(--danger); }
+  .feel-note { flex: 1 0 100%; font-size: 12px; color: var(--ink-2); }
   .rec-slot { flex: 1 0 100%; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
   .rec-label { flex: 0 0 auto; min-width: 72px; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; }
   .rec-btn { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 56px; min-height: 44px; padding: 0 12px;
@@ -308,7 +325,7 @@
   .rec-btn.is-done { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
   .rec-btn.is-rest { background: var(--surface-2); border: 2px solid var(--primary); color: var(--primary); }
   .rec-btn-moon { min-width: 44px; padding: 0; color: var(--ink-2); font-size: 14px; }
-  .rec-btn-add, .rec-btn-muscle-extra { border-color: transparent; background: none; color: var(--ink-2); padding: 0 4px; font-weight: 400; }
+  .rec-btn-muscle-extra { border-color: transparent; background: none; color: var(--ink-2); padding: 0 4px; font-weight: 400; }
   .ex-closure-btn { min-height: 44px; margin-left: auto; padding: 0 4px; border: 0; background: none; color: var(--ink-2); font-size: 12px; text-decoration: underline; }
 
   /* 予約時刻のプルダウン。予約済みは太字と太い枠で区別する */
@@ -326,9 +343,6 @@
   #book-bar.show { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 0 16px 12px; }
   #book-bar .book-item { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
   #book-bar .book-slot { font-size: 12px; color: var(--ink-2); }
-  .book-rest-note { display: none; flex: 0 0 100%; }
-  .book-rest-note.show { display: block; }
-  .book-rest-note div + div { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 
   /* 済: 弾む / 休み: ふわっと浮かぶ */
   @keyframes rec-stamp-pop { 0% { transform: scale(.8); } 50% { transform: scale(1.15); } 100% { transform: scale(1); } }
@@ -337,9 +351,11 @@
   .rec-btn.moon { animation: rec-moon-rise .6s ease-out; }
 
   /* ===== 筋トレ記録(運動予定シートの上に重なる) ===== */
-  .mex-group { --h: 35; margin: 0 0 12px; }
-  .mex-group-head { margin-bottom: 8px; padding-left: 8px; border-left: 6px solid hsl(var(--h) 50% 50%); font-size: 14px; font-weight: 700; line-height: 1.3; }
+  /* 部位ごとに色つきの枠で囲み、大きい名前を付ける(2026-12-25) */
+  .mex-group { --h: 35; margin: 0 0 12px; padding: 0 10px 10px; border: 2px solid hsl(var(--h) 55% 45%); border-radius: var(--radius-m); overflow: hidden; }
+  .mex-group-head { margin: 0 -10px 10px; padding: 5px 12px; background: hsl(var(--h) 70% 72%); color: #050A12; font-size: 18px; font-weight: 700; line-height: 1.3; }
   .mex-btn-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mex-break { flex: 0 0 100%; height: 0; margin-top: -8px; }
   .mex-group .mex-btn { flex: 0 0 auto; min-height: 44px; padding: 4px 12px; text-align: left; border-radius: var(--radius-m); font-size: 14px; line-height: 1.35;
     border: 1px solid hsl(var(--h) 45% var(--bdl, 40%)); background: hsl(var(--h) 45% var(--bgl, 14%)); color: var(--ink); }
   .mex-btn .mex-part { display: block; font-size: 12px; opacity: .85; }
@@ -368,12 +384,15 @@
   .mex-timer.done .mex-timer-time { color: var(--ok); font-size: 20px; }
   @keyframes mexTimerFlash { 50% { background: var(--surface); } }
   .mex-timer-hint { text-align: center; }
+  #mex-body { display: flex; flex-direction: column; }
+  #mex-body.view #mex-log-sec { order: -1; margin-bottom: 16px; }   /* 中身を見に来たときは記録を先頭に */
+  #mex-body.view #mex-log-sec .step { margin-top: 8px; }
   .mex-log-list { padding: 4px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); }
   .mex-log-list .hint { padding: 12px 4px; }
   .mex-log-row { display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid var(--line); }
   .mex-log-row:last-child { border-bottom: 0; }
-  .mex-log-row .bar { flex: 0 0 auto; width: 4px; height: 24px; border-radius: var(--radius-m); }
-  .mex-log-row .mlr-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .part-tag { flex: 0 0 auto; min-width: 40px; padding: 2px 6px; border-radius: var(--radius-s); background: hsl(var(--h) 70% 72%); color: #050A12; font-size: 12px; font-weight: 700; text-align: center; }
+  .mex-log-row .mlr-name { flex: 1 1 auto; min-width: 0; padding: 4px 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
   .mex-log-row .mlr-val { flex: 0 0 auto; color: var(--ink-2); }
 
   /* ===== 食事 ===== */
@@ -458,7 +477,8 @@
   .road-table th { padding: 6px 4px; font-size: 12px; font-weight: 400; color: var(--ink-2); text-align: right; }
   .road-table td { padding: 8px 4px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
   .road-table th:first-child, .road-table td:first-child { text-align: left; }
-  @media (max-width: 360px) { .road-table { font-size: 12px; } .weight-show #sleep-len { font-size: 20px; } }
+  @media (max-width: 400px) { .mpp-row .mpp-pre { display: none; } }
+  @media (max-width: 360px) { .mpp-row { gap: 6px; padding: 0 8px; } .mpp-name .ic { display: none; } .ex-chip { gap: 2px; padding: 2px 4px; } .road-table { font-size: 12px; } .weight-show #sleep-len { font-size: 20px; } }
   .road-table .goal td { font-weight: 700; }
   #road-bulk summary { min-height: 44px; display: flex; align-items: center; font-size: 14px; cursor: pointer; }
   .habit-row { flex-wrap: nowrap; padding: 4px 0; border-bottom: 1px solid var(--line); }
@@ -989,6 +1009,7 @@
     <div class="sheet-handle-touch"><span class="sheet-handle-bar"></span></div>
     <div class="sheet-title"><h3 id="mex-title">--</h3><button class="icon-btn close-x" id="mex-close" aria-label="閉じる"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   </div>
+  <div id="mex-body">
   <div id="mex-btn-list"></div>
   <div class="mex-picker-area" id="mex-picker-area">
     <div class="mex-prev-note" id="mex-prev-note"></div>
@@ -1010,8 +1031,12 @@
     </div>
     <div class="hint mex-timer-hint">「追加」を押すと休憩タイマーが自動で始まります</div>
   </div>
-  <div class="step">この記録の一覧</div>
-  <div class="mex-log-list" id="mex-log-list"></div>
+  <div id="mex-log-sec">
+    <div class="step">この日の記録</div>
+    <div class="mex-log-list" id="mex-log-list"></div>
+    <button class="text-btn" id="mex-undo-btn">済を取り消す</button>
+  </div>
+  </div>
   <button class="btn sub small" id="mex-close-btn">閉じる</button>
 </div>
 
@@ -1030,7 +1055,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-24-21';
+var APP_BUILD = '2026-12-25-22';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -1046,8 +1071,8 @@ var DEFAULT_MUSCLE_EXERCISES = [
   /* 2026-11-26 追加(3種目)。保存済みの端末には migrateAddMuscleEx202611() が足す */
   { id: 'incline_db_bench', name: '30°インクライン',           part: '胸(上部)' },   /* 2026-12-23: 旧名「インクラインベンチダンベル」。ダンベルフライと見分けやすくした */
   { id: 'bench_press',      name: 'ベンチプレス',               part: '胸' },          /* 2026-12-23: 胸の中で一番下へ */
-  { id: 'lat_pulldown',     name: 'ラットプルダウン',           part: '背中' },
-  { id: 'db_back',          name: 'ダンベル背中',               part: '背中' }
+  { id: 'db_back',          name: 'ダンベル背中',               part: '背中' },   /* 2026-12-25: 背中の中で先頭へ */
+  { id: 'lat_pulldown',     name: 'ラットプルダウン',           part: '背中' }
 ];
 var MUSCLE_EX_ADDED_202611 = ['incline_db_bench', 'lat_pulldown', 'db_back'];
 function cloneMuscleExercise(e) {
@@ -1266,7 +1291,9 @@ function defaultState() {
       muscleExercises: DEFAULT_MUSCLE_EXERCISES.map(cloneMuscleExercise),
       log: {},
       /* mailSync = メール反映の控え(2026-12-23 追加)。日付→{df,dx,af,ax}。詳細は applyFeelcycleMailSync */
-      mailSync: {} },
+      mailSync: {},
+      /* lessons = メールで分かった予約(日付→[{s,e}]。キャンセルは入れない) / noShow = 無断キャンセルにした回(日付→[開始時刻])。2026-12-25 */
+      lessons: {}, noShow: {} },
     /* diet = ダイエット・食事管理(2026-07-28 追加)。既存キーには触らない */
     diet: defaultDiet(),
     /* monthlyDone = 「毎月やる用事を、その月は何日に終えたか」(2026-10-03 追加。計画.md 20-2)。
@@ -1345,6 +1372,8 @@ function sanitizeMigrations(src) {
   if (src.chestTweak202612 === true) out.chestTweak202612 = true;
   /* 2026-12-24: 外ももを脚の一番下へ動かし済みの印 */
   if (src.outerThigh202612 === true) out.outerThigh202612 = true;
+  /* 2026-12-25: ダンベル背中を背中の先頭へ動かし済みの印 */
+  if (src.backOrder202612 === true) out.backOrder202612 = true;
   /* 2026-12-24: 食品2つ(かぼちゃ・大根)を足し済みの印 */
   if (src.foods202612 === true) out.foods202612 = true;
   /* 2026-12-24: 食品の並びを手動にする前に、それまでの見た目(★が先)へそろえ済みの印 */
@@ -1780,6 +1809,35 @@ function migrateOuterThigh202612(quiet) {
   return false;
 }
 
+/* 2026-12-25: ダンベル背中を背中の種目の先頭へ動かす。並びだけで、記録は変えない。1回だけ実行 */
+function migrateBackOrder202612(quiet) {
+  if (stateLoadFailed) return true;
+  if (!state.migrations || typeof state.migrations !== 'object'
+      || Array.isArray(state.migrations)) state.migrations = {};
+  if (state.migrations.backOrder202612 === true) return true;
+  var list = state.exercise && state.exercise.muscleExercises, oldList = null;
+  if (Array.isArray(list)) {
+    var from = -1, first = -1;
+    list.forEach(function (e, i) {
+      if (!e) return;
+      if (e.id === 'db_back') from = i;
+      if (first < 0 && /^背/.test(e.part || '')) first = i;
+    });
+    if (first >= 0 && from > first) {
+      oldList = list.slice();
+      list.splice(first, 0, list.splice(from, 1)[0]);
+    }
+  }
+  state.migrations.backOrder202612 = true;
+  if (saveStateChecked()) return true;
+  state.migrations.backOrder202612 = false;
+  if (oldList) state.exercise.muscleExercises = oldList;   /* 保存できなかったときは次に開いたとき入れ直す */
+  if (quiet !== true) {
+    showSaveWarning('この端末に保存できませんでした。空き容量やプライベートモードを確認してください(次に開いたとき入れ直します)');
+  }
+  return false;
+}
+
 /* 2026-12-23: 「インクラインベンチダンベル」を「30°インクライン」に変え(本人が名前を直していない場合だけ)、
    ベンチプレスを胸の種目の一番下へ動かす。1回だけ実行 */
 function migrateChestTweak202612(quiet) {
@@ -1867,6 +1925,7 @@ migrateFeelToU34();
 migrateAddMuscleEx202611();
 migrateHideLegPress202612();
 migrateOuterThigh202612();
+migrateBackOrder202612();
 migrateChestTweak202612();
 migrateAddFoods202612();
 migrateFoodOrder202612();
@@ -2645,7 +2704,7 @@ function setNote(ym, d, text) {
 /* 運動予定(exercise)を洗浄。壊れた形は初期値(空)に戻す(問題2と同じ二段構えの入口洗浄) */
 function sanitizeExercise(src) {
   var out = { closureDays: {}, muscle: {}, muscleAnchor: null, confirmedMonths: [], records: {},
-    muscleExercises: DEFAULT_MUSCLE_EXERCISES.map(cloneMuscleExercise), log: {}, mailSync: {} };
+    muscleExercises: DEFAULT_MUSCLE_EXERCISES.map(cloneMuscleExercise), log: {}, mailSync: {}, lessons: {}, noShow: {} };
   if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
   function sanitizeDayMap(v) {
     var o = {};
@@ -2759,6 +2818,18 @@ function sanitizeExercise(src) {
       out.mailSync[ds] = { df: n20(r.df), dx: n20(r.dx), af: n20(r.af), ax: n20(r.ax) };
     });
   }
+  function dayLists(v, clean, put) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return;
+    Object.keys(v).forEach(function (ds) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(ds) || !Array.isArray(v[ds])) return;
+      var a = v[ds].filter(clean).slice(0, 20);
+      if (a.length) put[ds] = a;
+    });
+  }
+  var hm = /^\d{2}:\d{2}$/;
+  dayLists(src.lessons, function (l) { return l && hm.test(l.s) && hm.test(l.e); }, out.lessons);
+  Object.keys(out.lessons).forEach(function (ds) { out.lessons[ds] = out.lessons[ds].map(function (l) { return { s: l.s, e: l.e }; }); });
+  dayLists(src.noShow, function (t) { return typeof t === 'string' && hm.test(t); }, out.noShow);
   return out;
 }
 
@@ -3129,6 +3200,8 @@ function copyText(text, okMsg) {
    予約が1本も無ければ null(呼び出し側は従来の feelSlotsLabel をそのまま使う)。
    予定外の印(idx >= res.count)はマスには出さない。*/
 function bookedSlotsText(ym, d, res) {
+  var mail = feelLessonsOf(ym + '-' + pad2(d)).filter(function (l) { return !l.done; });   /* メールの予約があればそれを出す */
+  if (mail.length) return { text: mail.map(function (l) { return lessonTimeText(l.s); }).join('·'), n: mail.length };
   var slots = (res && res.slots) || [];
   var count = (res && res.count) || 0;
   var parts = [], nBooked = 0;
@@ -3157,11 +3230,13 @@ function buildCellExerciseLine(ym, d, shEntry) {
     if (st === 'done') feelDone++;
     else if (st === 'rest') feelRest++;
   }
-  var feelPlan = !isPast && res.count > feelRest && feelDone === 0;
+  var lessons = feelLessonsOf(ds);
+  var noShow = lessons.some(function (l) { return l.ng; });
+  var feelPlan = !isPast && feelDone === 0 && !noShow && (res.count > feelRest || lessons.some(function (l) { return !l.done; }));
   var muscleDone = didMuscleOn(ds);
   var musclePlan = !isPast && !muscleDone && getMuscleState(ym, d) !== 'rest' &&
     (state.exercise.muscle[ym] || []).indexOf(String(d)) >= 0;
-  if (!feelDone && !feelPlan && !muscleDone && !musclePlan) return null;
+  if (!feelDone && !feelPlan && !muscleDone && !musclePlan && !noShow) return null;
 
   var el = document.createElement('div');
   el.className = 'cell-ex';
@@ -3183,6 +3258,7 @@ function buildCellExerciseLine(ym, d, shEntry) {
     el.appendChild(when);
     spoken.push('フィール予定 ' + (bk ? bk.text : txt));
   }
+  else if (noShow) { did('bike', 0); el.lastChild.className = 'did ng'; el.lastChild.appendChild(ic('x')); spoken.push('フィール無断キャンセル'); }
   if (muscleDone) { did('dumbbell', 1); spoken.push('筋トレ済'); }
   else if (musclePlan) { el.appendChild(ic('dumbbell')); spoken.push('筋トレ予定'); }
   el.spoken = spoken.join('・');
@@ -4325,9 +4401,11 @@ function getPreviousSessionSets(exerciseId, beforeDateStr, beforeSession) {
   return best;
 }
 
-/* 今のセッションで、その種目を何セット記録したか */
-function countSetsInSession(dateStr, session, exerciseId) {
-  return getExerciseLog(dateStr, session).filter(function (e) { return e.exerciseId === exerciseId; }).length;
+/* その日に、その種目を何セット記録したか */
+function countSetsOnDay(dateStr, exerciseId) {
+  return loggedMuscleSessionsOf(dateStr).reduce(function (n, sn) {
+    return n + getExerciseLog(dateStr, sn).filter(function (e) { return e.exerciseId === exerciseId; }).length;
+  }, 0);
 }
 
 /* 月間の筋トレ内訳(種目別の実施回数)。計画.md 10-8-2。
@@ -4373,20 +4451,27 @@ function exerciseChipsFor(row, ym, ds) {
   var n = Math.max(0, row.res.count);
   var future = ds >= todayDateStr();
   var slots = row.res.slots || [];
+  var lessons = feelLessonsOf(ds), next = lessons.filter(function (l) { return !l.done; });
+  if (next.length) {
+    out.push({ icon: 'bike', text: next.map(function (l) { return lessonTimeText(l.s); }).join('·'), cls: '' });
+    n = 0;
+    if (getFeelState(ym, row.d, 0) === 'done') out.unshift({ icon: 'bike', text: '', cls: ' done' });
+  }
+  if (lessons.some(function (l) { return l.ng; })) out.push({ icon: 'bike', text: '無断', cls: ' ng' });
   for (var i = 0; i < n; i++) {
     var st = getFeelState(ym, row.d, i);
     var when = (future && getBookedTime(ym, row.d, i)) || slots[i] || '';
     if (st === 'done') out.push({ icon: 'bike', text: '', cls: ' done' });
-    else if (!future || st === 'rest') continue;   /* 過ぎた日は行ったものだけ。🌙(休み)にした枠は何も出さない */
+    else if (!future || st === 'rest' || lessons.length) continue;   /* 過ぎた日は行ったものだけ。🌙(休み)にした枠は何も出さない */
     else out.push({ icon: 'bike', text: when, cls: '' });
   }
   var extra = getExtraCount(ym, row.d);
   if (extra > 0) out.push({ icon: 'bike', text: n > 0 ? '+' + extra : (extra > 1 ? extra + '回' : ''), cls: ' done' });
   if (future && n === 0 && !out.length && (row.isFriday || row.isManual)) out.push({ icon: 'bike', text: '休館', cls: ' off' });
-  if (didMuscleOn(ds)) out.push({ icon: 'dumbbell', text: loggedMusclePartsOf(ds), cls: ' done' });
+  if (didMuscleOn(ds)) out.push({ icon: 'dumbbell', text: loggedMusclePartsOf(ds), cls: ' done', open: true });
   else if (future) {   /* 🌙(休み)にした日は割り当てが無いので何も出ない */
     var part = recommendMusclePart(ds);
-    if (part) out.push({ icon: 'dumbbell', text: part, cls: '' });
+    if (part) out.push({ icon: 'dumbbell', text: part, cls: ' part', hue: MEX_GROUPS.filter(function (g) { return g.label === part; })[0].hue });
   }
   return out;
 }
@@ -4418,14 +4503,17 @@ function buildExerciseRow(row, ym) {
     sum.textContent = '';
     exerciseChipsFor(row, ym, ds).forEach(function (c) {
       var chip = document.createElement('span');
-      chip.className = 'ex-chip' + c.cls;
+      chip.className = 'ex-chip' + c.cls + (c.open ? ' mus-open' : '');
+      if (c.hue !== undefined) chip.style.setProperty('--h', c.hue);
       sum.appendChild(put(chip, [ic(c.icon), c.text, c.cls === ' done' && ic('check')]));
     });
   }
   paintSum();
   exRowPainters.push(paintSum);
   add('ex-chev', '').appendChild(ic('chevron-down'));
-  head.addEventListener('click', function () {
+  head.addEventListener('click', function (ev) {
+    /* 筋トレの緑の✓を押したら、開け閉めではなく記録の中身を出す(同じ入口は下の「済」にもある) */
+    if (ev.target.closest && ev.target.closest('.mus-open')) { openMuscleLogModal(ds, muscleSessionFor(ds), true); return; }
     var willOpen = !el.classList.contains('open');
     var prev = $('ex-list').querySelector('.ex-row.open');
     if (prev) { prev.classList.remove('open'); prev.firstChild.setAttribute('aria-expanded', 'false'); }
@@ -4440,54 +4528,19 @@ function buildExerciseRow(row, ym) {
   detail.className = 'ex-detail';
   el.appendChild(detail);
   /* フィールの予定が無い理由(金曜休館・シフト未確定など)と、ブースト中のしるし */
-  if (row.res.count === 0 ? row.res.reason : row.res.boosted) {
+  if (row.res.count === 0 ? row.res.reason && !feelLessonsOf(ds).length : row.res.boosted) {
     var reason = document.createElement('div');
     reason.className = 'ex-reason';
     put(reason, [ic('bike'), ' ' + (row.res.count === 0 ? row.res.reason : feelSlotsLabel(row.res) + ' ↑ブースト')]);
     detail.appendChild(reason);
   }
 
-  /* 筋トレ記録(2026-08-13 追加。計画.md 10-7・10-8) */
-  var muscleSessions = getMuscleSessionsOf(ds);
-  /* 2026-10-04(検証2 問題3): 予定日ではないが、過去に入れた重量・回数がある日。
-     予定の「💪 筋トレ」バッジは出さず(予定日は金曜だけ、という 23章の見え方を崩さない)、
-     中身を見る・直す・消すための「記録する」ボタンだけを出す。
-     記録が1件も無い日には何も増やさない */
-  var logBtnSessions = muscleSessions.length ? muscleSessions : loggedMuscleSessionsOf(ds);
-  /* 2026-11-26: 予定日でなくても、💪+(臨時の筋トレ)を押した日・✓済にした日は
-     種目(重量・回数)を記録できるように「記録する」ボタンを出す */
-  if (!muscleSessions.length && logBtnSessions.indexOf('normal') < 0
-      && (getMuscleExtraCount(ym, row.d) > 0 || getMuscleState(ym, row.d) === 'done')) {
-    logBtnSessions = logBtnSessions.concat(['normal']);
-  }
-  /* 2026-12-24: 予定日は基本「朝」だけ。友達と夜に行く日用に「夜を記録」を追加で出す */
-  if (muscleSessions.length === 1 && muscleSessions[0] === 'am' && logBtnSessions.indexOf('pm') < 0) {
-    logBtnSessions = logBtnSessions.concat(['pm']);
-  }
-  if (logBtnSessions.length) {
-    var logBtnRow = document.createElement('div');
-    logBtnRow.className = 'ex-log-btn-row';
-    logBtnSessions.forEach(function (session) {
-      var hasLog = getExerciseLog(ds, session).length > 0;
-      var btn = document.createElement('button');
-      var isSub = session === 'pm' && logBtnSessions.length > 1;
-      btn.className = 'btn small' + (isSub ? ' sub' : '');
-      var label = session === 'am' ? '朝' : session === 'pm' ? '夜(友達と)' : '筋トレ';
-      put(btn, [!isSub && ic('dumbbell'), label + (hasLog ? 'の記録を見る' : 'を記録')]);
-      btn.addEventListener('click', function () { openMuscleLogModal(ds, session); });
-      logBtnRow.appendChild(btn);
-    });
-    detail.appendChild(logBtnRow);
-  }
-
   /* 実施の記録。フィールサイクル各回と筋トレを1つのまとまりに入れて余白を減らす。
      予定が無い日でも「+追加」は出す(急に行った日を記録できるように) */
   var group = buildRecordGroup({
     ym: ym, d: row.d,
-    count: row.res.count > 0 ? row.res.count : 0,
-    slots: row.res.slots || [],
-    withMuscle: row.isMuscleDay,
-    res: row.res   /* 15章: 予約プルダウンの呼び名(feelSlotName)用 */
+    ds: ds,
+    withMuscle: row.isMuscleDay || getMuscleSessionsOf(ds).length > 0
   });
   if (!row.isFriday) {
     var toggleBtn = document.createElement('button');
@@ -4604,221 +4657,127 @@ function buildBookingSelect(ym, d, idx, opts) {
   return wrap;
 }
 
-/* 記録ボタンのまとまりを作る。
-   feel: 予定回数ぶん「1回目/2回目…」を独立して記録できる
-   muscle: その日の筋トレを1つ記録できる
-   どちらも [済] と [今日は休む] の2ボタン。もう一度押すと取り消し(訂正できる) */
+/* 記録のまとまりを作る(2026-12-25 作り直し)。
+   フィール: 手で入れるボタンは無い。メールの予約がそのまま並び、終わった回は「受けた」になる。
+             行かなかった回は1回押すと「無断キャンセル」(もう一度押すと戻る)。
+             メールより前に手で入れた記録は、✕で消せる札で残す
+   筋トレ:   [済] と 🌙。済になったあとに押すと、記録の中身が開く(取り消しは中の「済を取り消す」) */
 function buildRecordGroup(opt) {
   var wrap = document.createElement('div');
   wrap.className = 'rec-group';
-  /* 15章(2026-09-14): 予約時刻のプルダウンを出してよい行か(今日以降の日だけ。過去日には出さない)。
-     res(getFeelcycleCountBoosted の結果)を受け取った呼び出しだけが対象 */
-  var bookTodayDay = getTodayDay();
-  var bookingOpenRow = !!opt.res &&
-    dateStrOf(parseInt(opt.ym.slice(0, 4), 10), parseInt(opt.ym.slice(5, 7), 10), opt.d) >=
-    dateStrOf(bookTodayDay.y, bookTodayDay.m, bookTodayDay.d);
-
-  /* 項目ごとに「済」ボタンと、その横に控えめな「🌙」ボタンを並べる(2026-07-28 問題39)。
-     済を押せば済、🌙を押せば休み。どちらを記録するにも、もう一方の状態を経由しない。
-     同じボタンをもう一度押すと未記録に戻る(取り消し)。相互の切り替えも1タップでできる */
-  function addPair(icon, labelText, getState, setState) {
+  function redraw() {
+    renderExercise();
+    skipExerciseRerender = true; render(); skipExerciseRerender = false;
+  }
+  function labelEl(icon, text) {
     var lab = document.createElement('span');
     lab.className = 'rec-label';
-    wrap.appendChild(put(lab, [ic(icon), labelText]));
-
-    var doneBtn = document.createElement('button');
-    var restBtn = document.createElement('button');
-
-    function paint() {
-      var st = getState();
-      doneBtn.className = 'rec-btn' + (st === 'done' ? ' is-done' : '');
-      put(doneBtn, [st === 'done' && ic('check'), '済']);
-      restBtn.className = 'rec-btn rec-btn-moon' + (st === 'rest' ? ' is-rest' : '');
-      put(restBtn, [ic('moon')]);
-      /* どの日のボタンか分かるように、読み上げ用のラベルに日付を入れる(問題45) */
-      var dayTxt = cur.m + '/' + opt.d + ' ' + (icon === 'bike' && labelText !== 'フィール' ? 'フィール ' : '');
-      doneBtn.setAttribute('aria-label', dayTxt + labelText + ' を済にする');
-      restBtn.setAttribute('aria-label', dayTxt + labelText + ' を休みにする');
+    return put(lab, [ic(icon), text]);
+  }
+  var lessons = feelLessonsOf(opt.ds), dayTxt = cur.m + '/' + opt.d + ' ';
+  lessons.forEach(function (l) {
+    var h = +l.s.slice(0, 2);
+    var when = (h < 12 ? '朝' : h < 17 ? '昼' : '夜') + ' ' + lessonTimeText(l.s) + '–' + lessonTimeText(l.e);
+    var row = document.createElement(l.done ? 'button' : 'div');
+    row.className = 'feel-lesson' + (l.ng ? ' ng' : l.done ? ' did' : '');
+    var a = document.createElement('span'), b = document.createElement('span');
+    a.className = 'fl-when'; b.className = 'fl-state';
+    put(a, [ic('bike'), when]);
+    put(b, l.ng ? [ic('x'), '無断キャンセル'] : l.done ? [ic('check'), '受けた'] : ['予約中']);
+    put(row, [a, b]);
+    if (l.done) {
+      row.type = 'button';
+      row.setAttribute('aria-label', dayTxt + 'フィール ' + when + (l.ng ? ' 無断キャンセル。押すと受けたに戻す' : ' 受けた。押すと無断キャンセルにする'));
+      row.addEventListener('click', function () {
+        var on = toggleFeelNoShow(opt.ds, l.s);
+        redraw();
+        toast(on ? '無断キャンセルにしました(もう一度押すと戻ります)' : '「受けた」に戻しました');
+      });
     }
+    wrap.appendChild(row);
+  });
+  if (lessons.some(function (l) { return l.done && !l.ng; })) {
+    var note = document.createElement('div');
+    note.className = 'feel-note';
+    note.textContent = '行かなかった回は、押すと無断キャンセルになります';
+    wrap.appendChild(note);
+  }
+  /* 手で入れたフィールの記録(メールで付いた分は上に出ているので除く) */
+  function manualChip(text, undo) {
+    var chip = document.createElement('button');
+    chip.className = 'rec-btn is-done rec-btn-extra';
+    put(chip, [ic('bike'), text, ic('x')]);
+    chip.setAttribute('aria-label', dayTxt + text + ' の記録を取り消す');
+    chip.addEventListener('click', function () { undo(); redraw(); toast('フィールの記録を取り消しました'); });
+    wrap.appendChild(chip);
+  }
+  if (!lessons.length) {
+    var feel = (getDayRecord(opt.ym, opt.d) || {}).feel || [];
+    feel.forEach(function (v, idx) {
+      if (v === 'done' || v === 'rest') manualChip(v === 'done' ? 'フィール済' : 'フィール休み', function () { setFeelState(opt.ym, opt.d, idx, null); });
+    });
+  }
+  for (var e = lessons.length ? manualFeelSurplus(opt.ds) : getExtraCount(opt.ym, opt.d); e > 0; e--) {
+    manualChip('フィール追加', function () { setExtraCount(opt.ym, opt.d, getExtraCount(opt.ym, opt.d) - 1); });
+  }
+
+  if (opt.withMuscle || didMuscleOn(opt.ds)) {
+    var box = document.createElement('span');
+    box.className = 'rec-slot';
+    var doneBtn = document.createElement('button'), restBtn = document.createElement('button');
+    var paint = function () {
+      var isDone = didMuscleOn(opt.ds), isRest = !isDone && getMuscleState(opt.ym, opt.d) === 'rest';
+      doneBtn.className = 'rec-btn rec-btn-muscle' + (isDone ? ' is-done' : '');
+      put(doneBtn, isDone ? [ic('check'), '済', ic('chevron-right')] : ['済']);
+      doneBtn.setAttribute('aria-label', dayTxt + (isDone ? '筋トレの記録の中身を見る' : '筋トレを済にする'));
+      restBtn.className = 'rec-btn rec-btn-moon' + (isRest ? ' is-rest' : '');
+      put(restBtn, [ic('moon')]);
+      restBtn.setAttribute('aria-label', dayTxt + '筋トレを休みにする');
+      restBtn.style.display = isDone ? 'none' : '';
+    };
     doneBtn.addEventListener('click', function () {
-      var st = getState();
-      var next = (st === 'done') ? null : 'done';  /* 済→取り消し / それ以外→済(休みからも直接) */
-      setState(next);
+      if (didMuscleOn(opt.ds)) { openMuscleLogModal(opt.ds, muscleSessionFor(opt.ds), true); return; }
+      setMuscleState(opt.ym, opt.d, 'done');
       paint();
-      if (next === 'done') playPop(doneBtn);   /* 済になった瞬間だけ躍動 */
+      playPop(doneBtn);
       afterRecordChange();
     });
     restBtn.addEventListener('click', function () {
-      var st = getState();
-      var next = (st === 'rest') ? null : 'rest'; /* 休み→取り消し / それ以外→休み(済からも直接) */
-      setState(next);
+      var next = getMuscleState(opt.ym, opt.d) === 'rest' ? null : 'rest';
+      setMuscleState(opt.ym, opt.d, next);
       paint();
-      if (next === 'rest') playMoon(restBtn);  /* 休みになった瞬間だけ穏やか。祝う演出は出さない */
+      if (next === 'rest') playMoon(restBtn);
       afterRecordChange();
     });
     paint();
-    wrap.appendChild(doneBtn);
-    wrap.appendChild(restBtn);
-  }
-
-  /* addPair が足した部品(start 番目から後ろ)を1つの箱へ移す = 1項目1行で並び、途中で折り返さない */
-  function boxFrom(start) {
-    var box = document.createElement('span');
-    box.className = 'rec-slot';
-    while (wrap.childNodes.length > start) box.appendChild(wrap.childNodes[start]);
+    box.appendChild(labelEl('dumbbell', '筋トレ'));
+    box.appendChild(doneBtn);
+    box.appendChild(restBtn);
+    /* 重さと回数を入れるボタン。朝・夜には分けず1日1つ(2026-12-25)。朝と夜に分けるのはフィールサイクルだけ */
+    var logRow = document.createElement('span'), logBtn = document.createElement('button');
+    var hasLog = loggedMuscleSessionsOf(opt.ds).length > 0;
+    logRow.className = 'ex-log-btn-row';
+    logBtn.className = 'btn small' + (didMuscleOn(opt.ds) ? ' sub' : '');
+    put(logBtn, [ic(hasLog ? 'plus' : 'dumbbell'), hasLog ? 'セットを足す' : '記録する']);
+    logBtn.setAttribute('aria-label', dayTxt + '筋トレの重さと回数を' + (hasLog ? '足す' : '記録する'));
+    logBtn.addEventListener('click', function () { openMuscleLogModal(opt.ds, muscleSessionFor(opt.ds)); });
+    logRow.appendChild(logBtn);
+    box.appendChild(logRow);
     wrap.appendChild(box);
-    return box;
-  }
-
-  for (var i = 0; i < opt.count; i++) {
-    (function (idx) {
-      /* 朝・晩が分かるラベルにする(同じ2回でも「朝+晩」と「朝2回」がある) */
-      var slots = opt.slots || [];
-      var label;
-      if (slots.length === opt.count && slots[idx]) {
-        var sameCount = 0, seq = 0;
-        slots.forEach(function (s, i) { if (s === slots[idx]) { sameCount++; if (i <= idx) seq++; } });
-        label = slots[idx] + (sameCount > 1 ? seq : '');   /* 朝 / 晩 / 朝1・朝2 */
-      } else {
-        label = opt.count > 1 ? String(idx + 1) : 'フィール';
-      }
-      var pairStart = wrap.childNodes.length;
-      addPair('bike', label,
-        function () { return getFeelState(opt.ym, opt.d, idx); },
-        function (next) { setFeelState(opt.ym, opt.d, idx, next); });
-      /* 15章(2026-09-14): 今日以降のフィール枠だけ、済/🌙 の右隣に予約時刻のプルダウンを置く。
-         保存後はプルダウン自身の見た目を更新してから afterRecordChange()(一覧は作り直さない)。
-         手直し(2026-09-14-03b): スマホ幅でプルダウンだけが次の行に落ちて 💪 の予約に見えないよう、
-         「ラベル・済・🌙・プルダウン」を1つの箱(.rec-slot)にまとめ、折り返すときは枠ごと折り返す。
-         addPair 自体は書き換えず、addPair が足した部品を後から箱へ移すだけ */
-      var slotBox = boxFrom(pairStart);
-      if (bookingOpenRow) {
-        slotBox.appendChild(buildBookingSelect(opt.ym, opt.d, idx, { res: opt.res, onSaved: afterRecordChange }));
-      }
-    })(i);
-  }
-  /* 15章: 予定の本数より外に残った予約の印(⤴が外れた・シフトが変わった等)。
-     新規のプルダウンは出さず、「その値 / 予約なし」の2択だけ(外すことだけできる)。今日以降の日だけ */
-  if (bookingOpenRow) {
-    var bookRec = getDayRecord(opt.ym, opt.d);
-    var bookLen = (bookRec && Array.isArray(bookRec.booked)) ? bookRec.booked.length : 0;
-    for (var bj = opt.count; bj < bookLen; bj++) {
-      if (getBookedTime(opt.ym, opt.d, bj) === null) continue;
-      var orphanBox = document.createElement('span');
-      orphanBox.className = 'rec-slot';   /* ラベルとプルダウンを離さない(手直し 03b) */
-      var orphanLab = document.createElement('span');
-      orphanLab.className = 'rec-label';
-      orphanLab.textContent = '予定外';
-      orphanBox.appendChild(orphanLab);
-      orphanBox.appendChild(buildBookingSelect(opt.ym, opt.d, bj,
-        { res: opt.res, removeOnly: true, onSaved: afterRecordChange }));
-      wrap.appendChild(orphanBox);
-    }
-  }
-  if (opt.withMuscle) {
-    var muscleStart = wrap.childNodes.length;
-    addPair('dumbbell', '筋トレ',
-      function () { return getMuscleState(opt.ym, opt.d); },
-      function (next) { setMuscleState(opt.ym, opt.d, next); });
-    boxFrom(muscleStart);
-  }
-
-  /* 予定外に行った回数(2026-07-28)。押した瞬間に1回ぶんの「済」として記録される(タップ1回で完了)。
-     記録済みのぶんは「🚴+1 ✕」のように出て、✕でその1回を取り消せる */
-  var extra = getExtraCount(opt.ym, opt.d);
-  for (var e = 0; e < extra; e++) {
-    (function (num) {
-      var chip = document.createElement('button');
-      chip.className = 'rec-btn is-done rec-btn-extra';
-      put(chip, [ic('bike'), '追加' + (extra > 1 ? num : ''), ic('x')]);
-      chip.setAttribute('aria-label', cur.m + '/' + opt.d + ' の追加' + num + '回目を取り消す');
-      chip.addEventListener('click', function () {
-        setExtraCount(opt.ym, opt.d, getExtraCount(opt.ym, opt.d) - 1);
-        renderExercise();
-        skipExerciseRerender = true; render(); skipExerciseRerender = false;
-        toast('追加の記録を1回ぶん取り消しました');
-      });
-      wrap.appendChild(chip);
-    })(e + 1);
-  }
-  /* 24章: U34は1日1回まで。予定がある日・もう追加した日は 🚴+ を出さない */
-  var u34NoAdd = isU34YM(opt.ym) && ((opt.res && opt.res.count > 0) || extra >= 1);
-  var addBtn = document.createElement('button');
-  if (u34NoAdd) addBtn.style.display = 'none';
-  addBtn.className = 'rec-btn rec-btn-add';
-  put(addBtn, [ic('plus'), 'フィール行った']);
-  addBtn.setAttribute('aria-label', cur.m + '/' + opt.d + ' に予定外で行った1回を記録する');
-  addBtn.addEventListener('click', function () {
-    setExtraCount(opt.ym, opt.d, getExtraCount(opt.ym, opt.d) + 1);
-    playPop(addBtn);            /* 済と同じ躍動アニメ(前向きな体験にする) */
-    updateExerciseCounts();
-    skipExerciseRerender = true; render(); skipExerciseRerender = false;
-    /* 押したボタンのアニメを見せてから一覧を作り直す */
-    setTimeout(function () {
-      if ($('sheet-exercise').classList.contains('open')) renderExercise();
-    }, 700);
-  });
-  wrap.appendChild(addBtn);
-
-  /* 臨時で筋トレをした記録(2026-08-09 追加。ウォーキング機能の置き換え)。
-     🚴+ と同じ操作感で、通常の筋トレスケジュールの有無に関わらずすべての日に出す */
-  var muscleExtra = getMuscleExtraCount(opt.ym, opt.d);
-  for (var me = 0; me < muscleExtra; me++) {
-    (function (num) {
-      var chip = document.createElement('button');
-      chip.className = 'rec-btn is-done rec-btn-muscle-extra-chip';
-      put(chip, [ic('dumbbell'), '臨時' + (muscleExtra > 1 ? num : ''), ic('x')]);
-      chip.setAttribute('aria-label', cur.m + '/' + opt.d + ' の臨時筋トレ' + num + '回目を取り消す');
-      chip.addEventListener('click', function () {
-        setMuscleExtraCount(opt.ym, opt.d, getMuscleExtraCount(opt.ym, opt.d) - 1);
-        renderExercise();
-        skipExerciseRerender = true; render(); skipExerciseRerender = false;
-        toast('臨時の筋トレの記録を1回ぶん取り消しました');
-      });
-      wrap.appendChild(chip);
-    })(me + 1);
-  }
-  var muscleExtraBtn = document.createElement('button');
-  muscleExtraBtn.className = 'rec-btn rec-btn-muscle-extra';
-  put(muscleExtraBtn, [ic('plus'), '筋トレやった']);
-  muscleExtraBtn.setAttribute('aria-label', cur.m + '/' + opt.d + ' に臨時で筋トレをしたことを記録する');
-  muscleExtraBtn.addEventListener('click', function () {
-    setMuscleExtraCount(opt.ym, opt.d, getMuscleExtraCount(opt.ym, opt.d) + 1);
-    playPop(muscleExtraBtn);
-    updateExerciseCounts();
-    skipExerciseRerender = true; render(); skipExerciseRerender = false;
-    setTimeout(function () {
-      if ($('sheet-exercise').classList.contains('open')) renderExercise();
-    }, 700);
-  });
-  /* 予定日は「記録」「済」があるので、臨時の追加ボタンは出さない(2026-12-24) */
-  if (!opt.withMuscle) wrap.appendChild(muscleExtraBtn);
-
-  /* 15章 ステップ24(2026-09-14): 🌙+予約の注意文(計画.md 15-1 #51 / 15-5 / 15-8 数値パターン7)。
-     今日以降の日で、フィール枠が🌙(rest)なのに予約時刻が残っていれば、行の直下に1枠1行で出す。
-     両方が揃っている間ずっと出し、「予約なし」にする・🌙を取り消す・済にすると消える。
-     一覧は作り直さない流儀(afterRecordChange)なので、行の中のクリック・変更のたびに描き直す
-     (addPair・済/🌙の処理・プルダウンの処理は書き換えず、行のまとまりでイベントを受けるだけ)。
-     読むだけ。state は書き換えない。文字は textContent */
-  if (bookingOpenRow && opt.count > 0) {
-    var restNote = document.createElement('div');
-    restNote.className = 'book-rest-note';
-    var paintRestNote = function () {
-      restNote.textContent = '';
-      for (var ri = 0; ri < opt.count; ri++) {
-        if (getFeelState(opt.ym, opt.d, ri) !== 'rest') continue;
-        var restBooked = getBookedTime(opt.ym, opt.d, ri);
-        if (restBooked === null) continue;
-        var restLine = document.createElement('div');
-        restLine.textContent = '予約(' + restBooked + ')が残っています。フィール側でキャンセル(開始120分前まで)したら「予約なし」にしてください';
-        restNote.appendChild(restLine);
-      }
-      restNote.className = 'book-rest-note' + (restNote.childNodes.length ? ' show' : '');
-    };
-    paintRestNote();
-    wrap.addEventListener('click', paintRestNote);    /* 済・🌙・「その他…」の決定/やめる のあと(バブリングで後から呼ばれる) */
-    wrap.addEventListener('change', paintRestNote);   /* プルダウンで時刻・予約なしを選んだあと */
-    wrap.appendChild(restNote);
+  } else {
+    /* 予定に無い日の筋トレ。押すと済になり、記録と中身のボタンが出る */
+    var addBtn = document.createElement('button');
+    addBtn.className = 'rec-btn rec-btn-muscle-extra';
+    put(addBtn, [ic('plus'), '筋トレやった']);
+    addBtn.setAttribute('aria-label', dayTxt + 'に臨時で筋トレをしたことを記録する');
+    addBtn.addEventListener('click', function () {
+      setMuscleExtraCount(opt.ym, opt.d, 1);
+      playPop(addBtn);
+      updateExerciseCounts();
+      skipExerciseRerender = true; render(); skipExerciseRerender = false;
+      setTimeout(function () { if ($('sheet-exercise').classList.contains('open')) renderExercise(); }, 700);
+    });
+    wrap.appendChild(addBtn);
   }
   return wrap;
 }
@@ -4956,15 +4915,19 @@ function buildRepsValues() {
   return arr;
 }
 
-function openMuscleLogModal(dateStr, session) {
+/* 記録の入れ先。すでに記録があればその枠、無ければ予定の枠、予定も無ければ normal(画面では分けない) */
+function muscleSessionFor(ds) {
+  return loggedMuscleSessionsOf(ds)[0] || getMuscleSessionsOf(ds)[0] || 'normal';
+}
+/* view = 中身を見に来た(記録の一覧を先頭に出す) */
+function openMuscleLogModal(dateStr, session, view) {
   mexState.dateStr = dateStr;
   mexState.session = session;
   mexState.exerciseId = null;
+  $('mex-body').classList.toggle('view', !!view);
   mexTimerReset();
   var p = parseDateStr(dateStr);
-  var sessLabel = session === 'am' ? '朝' : session === 'pm' ? '夜' : '';
-  $('mex-title').textContent = p.y + '年' + p.m + '月' + p.d + '日(' + WEEK_JA[dowOfDateStr(dateStr)] + ')' +
-    (sessLabel ? ' ' + sessLabel : '');
+  $('mex-title').textContent = p.y + '年' + p.m + '月' + p.d + '日(' + WEEK_JA[dowOfDateStr(dateStr)] + ')';
   renderMexExerciseButtons();
   $('mex-picker-area').classList.remove('show');
   renderMexLogList();
@@ -4978,6 +4941,14 @@ function closeMuscleLogModal() {
   /* 一覧側の「記録済み✓」表示を更新するため、開いていれば運動予定の一覧を作り直す */
   if ($('sheet-exercise').classList.contains('open')) { renderExercise(); scrollExerciseToToday(); }
 }
+$('mex-undo-btn').addEventListener('click', function () {
+  var ds = mexState.dateStr, p = parseDateStr(ds), ym = ymKey(p.y, p.m);
+  setMuscleState(ym, p.d, null);
+  setMuscleExtraCount(ym, p.d, 0);
+  skipExerciseRerender = true; render(); skipExerciseRerender = false;
+  closeMuscleLogModal();
+  toast('筋トレの「済」を取り消しました');
+});
 $('mex-close').addEventListener('click', closeMuscleLogModal);
 $('mex-close-btn').addEventListener('click', closeMuscleLogModal);
 $('mex-modal-back').addEventListener('click', function (ev) {
@@ -4987,11 +4958,13 @@ $('mex-modal-back').addEventListener('click', function (ev) {
 /* 部位ごとのグループ(2026-12-23)。部位の文字の先頭で振り分け、色(色相)をグループごとに変える。
    グループの中は、細かい部位(「上部」「お尻・もも」など)ごとに濃さを変える */
 var MEX_GROUPS = [
-  { label: '胸',   hue: 350, test: /^胸/ },
-  { label: '背中', hue: 215, test: /^背/ },
-  { label: '脚',   hue: 140, test: /^[脚足]/ },
+  { label: 'むね',   hue: 350, test: /^胸/ },
+  { label: 'せなか', hue: 215, test: /^背/ },
+  { label: 'あし',   hue: 140, test: /^[脚足]/ },
   { label: 'その他', hue: 35, test: /./ }
 ];
+/* 部位は、見分けやすいようにひらがなで出す(2026-12-25)。保存してある文字は漢字のまま変えない */
+function partKana(t) { return t.replace(/^胸/, 'むね').replace(/^背中/, 'せなか').replace(/^[脚足]/, 'あし'); }
 function mexGroupIndexOf(def) {
   var part = def.part || '';
   for (var i = 0; i < MEX_GROUPS.length - 1; i++) {
@@ -5042,11 +5015,16 @@ function renderMexExerciseButtons() {
       if (def.part) {
         var partSpan = document.createElement('span');
         partSpan.className = 'mex-part';
-        partSpan.textContent = def.part;
+        partSpan.textContent = partKana(def.part);
         btn.appendChild(partSpan);
       }
       btn.addEventListener('click', function () { selectMexExercise(def.id); });
       row.appendChild(btn);
+      if (def.id === 'bulgarian') {   /* あしの1段目はブルガリアンだけ。ほかは2段目から(2026-12-25) */
+        var br = document.createElement('span');
+        br.className = 'mex-break';
+        row.appendChild(br);
+      }
     });
     box.appendChild(row);
     list.appendChild(box);
@@ -5078,7 +5056,7 @@ function selectMexExercise(exerciseId) {
   /* 2026-11-30: 前回をセットごとに出し、今回の「次のセット」と同じ番号の前回の値をピッカーの初期値にする。
      前回のセット数より多くやるときは、前回の最後のセットの値を使う */
   var prevSess = getPreviousSessionSets(exerciseId, mexState.dateStr, mexState.session);
-  var nextSetNo = countSetsInSession(mexState.dateStr, mexState.session, exerciseId) + 1;
+  var nextSetNo = countSetsOnDay(mexState.dateStr, exerciseId) + 1;
   var noteEl = $('mex-prev-note');
   noteEl.textContent = '';
   var ref = null;
@@ -5201,25 +5179,33 @@ $('mex-add-btn').addEventListener('click', function () {
 function renderMexLogList() {
   var list = $('mex-log-list');
   list.textContent = '';
-  var entries = getExerciseLog(mexState.dateStr, mexState.session);
+  /* 以前の朝・夜に分かれた記録も、1日ぶんまとめて並べる */
+  var entries = [];
+  loggedMuscleSessionsOf(mexState.dateStr).forEach(function (sn) {
+    getExerciseLog(mexState.dateStr, sn).forEach(function (en, i) { entries.push({ en: en, sn: sn, i: i }); });
+  });
+  /* 重さの記録があるあいだは、それを消さないかぎり「済」のままなので出さない */
+  $('mex-undo-btn').style.display = !entries.length && didMuscleOn(mexState.dateStr) ? '' : 'none';
   if (!entries.length) {
     var hint = document.createElement('div');
     hint.className = 'hint';
-    hint.textContent = 'まだこのセッションの記録はありません。';
+    hint.textContent = '重さと回数の記録はまだありません。種目を選ぶと入れられます。';
     list.appendChild(hint);
     return;
   }
   var setNoById = {};   /* 2026-11-30: 種目ごとに「何セット目か」を数えて名前の横に出す */
-  entries.forEach(function (entry, idx) {
+  entries.forEach(function (item) {
+    var entry = item.en;
     var def = findMuscleExerciseDef(entry.exerciseId);
     setNoById[entry.exerciseId] = (setNoById[entry.exerciseId] || 0) + 1;
     var row = document.createElement('div');
     row.className = 'mex-log-row';
-    if (def) {   /* 部位の色を左の帯で出す(2026-12-23) */
-      var bar = document.createElement('span');
-      bar.className = 'bar';
-      bar.style.background = 'hsl(' + MEX_GROUPS[mexGroupIndexOf(def)].hue + ' 50% 50%)';
-      row.appendChild(bar);
+    if (def) {   /* 部位を色つきの札で出す(2026-12-25。以前は色の帯だけだった) */
+      var g = MEX_GROUPS[mexGroupIndexOf(def)], tag = document.createElement('span');
+      tag.className = 'part-tag';
+      tag.style.setProperty('--h', g.hue);
+      tag.textContent = g.label;
+      row.appendChild(tag);
     }
     var name = document.createElement('span');
     name.className = 'mlr-name';
@@ -5231,7 +5217,7 @@ function renderMexLogList() {
     row.appendChild(val);
     var del = iconButton('trash-2', name.textContent + ' を削除する', 'del');
     del.addEventListener('click', function () {
-      removeExerciseLog(mexState.dateStr, mexState.session, idx);
+      removeExerciseLog(mexState.dateStr, item.sn, item.i);
       renderMexLogList();
       /* セット番号が変わるので、種目を選んでいれば前回の表示とピッカーも合わせ直す */
       if (mexState.exerciseId) selectMexExercise(mexState.exerciseId);
@@ -5491,7 +5477,10 @@ function scheduleSummaryFor(day) {
   var closure = state.exercise.closureDays[ym] || [];
   var res = getFeelcycleCount(ds, shEntry, closure.indexOf(String(day.d)) >= 0);
   /* フィール: 行った日は✓、これからの日は予定。行かなかった過去の日は何も出さない */
+  var lessons = feelLessonsOf(ds), next = lessons.filter(function (l) { return !l.done; });
   if (getFeelState(ym, day.d, 0) === 'done' || getExtraCount(ym, day.d) > 0) mark('bike', '', true);
+  else if (next.length) mark('bike', next.map(function (l) { return lessonTimeText(l.s); }).join('·'));
+  else if (lessons.some(function (l) { return l.ng; })) mark('bike', '無断キャンセル');
   else if (res.count > 0 && ds >= todayDateStr() && getFeelState(ym, day.d, 0) !== 'rest') mark('bike', feelSlotsLabel(res));
   /* 筋トレ: やった日は実際の部位、これからの日は割り当てた部位か「休み」。やらなかった過去の日は何も出さない */
   if (didMuscleOn(ds)) mark('dumbbell', loggedMusclePartsOf(ds), true);
@@ -5557,7 +5546,7 @@ function renderMusclePartPanel() {
     if (r.ds !== null) add('mpp-pre', '前回から');
     add('mpp-el', musclePartElapsedText(r));
     if (i === 0) {
-      add('mpp-more', [musclePartOpen ? '閉じる' : '他の部位', ic(musclePartOpen ? 'chevron-up' : 'chevron-down')]);
+      add('mpp-more', [musclePartOpen ? '閉じる' : 'ほか', ic(musclePartOpen ? 'chevron-up' : 'chevron-down')]);
       row.type = 'button';
       row.setAttribute('aria-expanded', String(musclePartOpen));
       row.addEventListener('click', function () { musclePartOpen = !musclePartOpen; renderMusclePartPanel(); });
@@ -7938,6 +7927,7 @@ $('backup-restore').addEventListener('click', function () {
   if (migrateAddMuscleEx202611(true) === false) restoreSaved = false;
   if (migrateHideLegPress202612(true) === false) restoreSaved = false;
   if (migrateOuterThigh202612(true) === false) restoreSaved = false;
+  if (migrateBackOrder202612(true) === false) restoreSaved = false;
   if (migrateChestTweak202612(true) === false) restoreSaved = false;
   if (migrateAddFoods202612(true) === false) restoreSaved = false;
   if (migrateFoodOrder202612(true) === false) restoreSaved = false;
@@ -7981,6 +7971,7 @@ $('reset-go').addEventListener('click', function () {
   if (migrateAddMuscleEx202611(true) === false) resetSaved = false;
   if (migrateHideLegPress202612(true) === false) resetSaved = false;
   if (migrateOuterThigh202612(true) === false) resetSaved = false;
+  if (migrateBackOrder202612(true) === false) resetSaved = false;
   if (migrateChestTweak202612(true) === false) resetSaved = false;
   if (migrateAddFoods202612(true) === false) resetSaved = false;
   if (migrateFoodOrder202612(true) === false) resetSaved = false;
@@ -8016,63 +8007,106 @@ document.addEventListener('visibilitychange', function () {
      ・予約中で、終わりの時刻を過ぎたレッスン = 受けた(済)。その日の予定の枠が空いていれば ✓ に、
        枠が無い日や2本目以降は「予定外(🚴+)」に足す
      ・キャンセルのメールが来たレッスンは数えない。自動で付けた分だけ取り消す
-     ・無断キャンセルは本人が手動で「休む」にする。手動で入れた記録は上書きしない
+     ・無断キャンセルは、運動予定の一覧で本人がその回を1回押す(state.exercise.noShow)。手動で入れた記録は上書きしない
    「何を自動で付けたか」は state.exercise.mailSync に控える(df/dx=前回見たメール上の数、af/ax=自分が付けた分)。
    メールの内容が変わったときだけ動くので、あとから本人が直した記録を勝手に戻さない */
 var MAIL_SYNC_URL = 'feelcycle-sync.json';
 var mailSyncLast = 0;
 function applyFeelcycleMailSync(data) {
   if (!data || !Array.isArray(data.bookings)) return 0;
-  var now = new Date();
-  var byDate = {};
+  var lessons = {}, dates = {};
+  function hhmm(v) { var m = /^(\d{1,2}):(\d{2})$/.exec(v || ''); return m ? pad2(+m[1]) + ':' + m[2] : null; }
   data.bookings.forEach(function (b) {
-    if (!b || typeof b !== 'object') return;
-    var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b.date || '');
-    var em = /^(\d{1,2}):(\d{2})$/.exec(b.end || '');
-    if (!dm || !em) return;
-    if (b.status !== 'booked' && b.status !== 'cancelled') return;
-    if (!byDate[b.date]) byDate[b.date] = 0;     /* キャンセルだけの日も、取り消しのために表に載せる */
-    if (b.status !== 'booked') return;
-    var endAt = new Date(+dm[1], +dm[2] - 1, +dm[3], +em[1], +em[2]);
-    if (endAt <= now) byDate[b.date]++;
+    if (!b || typeof b !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) return;
+    var st = hhmm(b.start), en = hhmm(b.end);
+    if (!st || !en || (b.status !== 'booked' && b.status !== 'cancelled')) return;
+    dates[b.date] = true;                         /* キャンセルだけの日も、取り消しのために見る */
+    if (b.status === 'booked') (lessons[b.date] = lessons[b.date] || []).push({ s: st, e: en });
   });
-  if (!state.exercise.mailSync) state.exercise.mailSync = {};
-  var plans = {};
+  Object.keys(lessons).forEach(function (ds) { lessons[ds].sort(function (a, b) { return a.s < b.s ? -1 : a.s > b.s ? 1 : 0; }); });
+  var listChanged = JSON.stringify(lessons) !== JSON.stringify(state.exercise.lessons);
+  state.exercise.lessons = lessons;
   var changed = 0;
-  Object.keys(byDate).forEach(function (ds) {
-    var p = parseDateStr(ds);
-    var ym = ymKey(p.y, p.m);
-    if (!isU34Date(ds)) return;                   /* U34より前の月は対象外(1日2回までの古い数え方のため) */
-    var n = byDate[ds];
-    var shEntry = normShift((state.shifts[ym] || {})[String(p.d)]);
-    var closure = state.exercise.closureDays[ym] || [];
-    if (!plans[ym]) plans[ym] = computeFeelcycleBoostPlan(ym);
-    var res = getFeelcycleCountBoosted(ds, shEntry, closure.indexOf(String(p.d)) >= 0, plans[ym]);
-    var desiredFeel = (n >= 1 && res.count >= 1) ? 1 : 0;
-    var desiredExtra = n - desiredFeel;
-    var rec = state.exercise.mailSync[ds] || { df: 0, dx: 0, af: 0, ax: 0 };
-    var cur;
-    if (desiredFeel !== rec.df) {
-      cur = getFeelState(ym, p.d, 0);
-      if (desiredFeel === 1) {
-        if (cur === null) { setFeelState(ym, p.d, 0, 'done'); rec.af = 1; }   /* 手動の ✓/休む があれば触らない */
-      } else {
-        if (rec.af === 1 && cur === 'done') setFeelState(ym, p.d, 0, 'done');   /* 同じ値をもう一度 = 取り消し */
-        rec.af = 0;
-      }
-      rec.df = desiredFeel; changed++;
-    }
-    if (desiredExtra !== rec.dx) {
-      var curExtra = getExtraCount(ym, p.d);
-      var manual = Math.max(0, curExtra - rec.ax);           /* 自分で足した分以外 = 本人が入れた分 */
-      var ours = Math.max(0, desiredExtra - manual);
-      setExtraCount(ym, p.d, manual + ours);
-      rec.ax = ours; rec.dx = desiredExtra; changed++;
-    }
-    state.exercise.mailSync[ds] = rec;
+  Object.keys(dates).forEach(function (ds) { changed += applyMailDay(ds); });
+  if (changed || listChanged) saveState();
+  return changed || (listChanged ? -1 : 0);       /* -1 = 件数は同じだが、予約の一覧が変わった(描き直しだけする) */
+}
+/* その日のメール上の予約。終わったものに done、無断キャンセルにしたものに ng が付く */
+function feelLessonsOf(ds) {
+  if (!isU34Date(ds)) return [];                  /* U34より前の月は対象外(1日2回までの古い数え方のため) */
+  var p = parseDateStr(ds), now = new Date(), ng = state.exercise.noShow[ds] || [];
+  return (state.exercise.lessons[ds] || []).map(function (l) {
+    var h = l.e.split(':');
+    var done = new Date(p.y, p.m - 1, p.d, +h[0], +h[1]) <= now;
+    return { s: l.s, e: l.e, done: done, ng: done && ng.indexOf(l.s) >= 0 };
   });
-  if (changed) saveState();
+}
+function lessonTimeText(t) { return t.replace(/^0/, ''); }
+/* 1日ぶんを記録に合わせる。変えた数を返す(保存は呼び出し側) */
+function applyMailDay(ds) {
+  if (!isU34Date(ds)) return 0;
+  var p = parseDateStr(ds), ym = ymKey(p.y, p.m), changed = 0;
+  var rec = state.exercise.mailSync[ds] || { df: 0, dx: 0, af: 0, ax: 0 };
+  var list = feelLessonsOf(ds);
+  /* 以前は「休む」を押して無断キャンセルにしていた。その日は無断キャンセルに読み替える */
+  if (rec.df === 1 && !state.exercise.noShow[ds] && getFeelState(ym, p.d, 0) === 'rest') {
+    var first = list.filter(function (l) { return l.done; })[0];
+    if (first) {
+      state.exercise.noShow[ds] = [first.s];
+      setFeelState(ym, p.d, 0, null);
+      rec.df = 0; rec.af = 0;                     /* 同じ日にもう1本受けていれば、下でその分の ✓ が付く */
+      list = feelLessonsOf(ds); changed++;
+    }
+  }
+  var n = list.filter(function (l) { return l.done && !l.ng; }).length;
+  var shEntry = normShift((state.shifts[ym] || {})[String(p.d)]);
+  var closure = state.exercise.closureDays[ym] || [];
+  var res = getFeelcycleCountBoosted(ds, shEntry, closure.indexOf(String(p.d)) >= 0, computeFeelcycleBoostPlan(ym));
+  var desiredFeel = (n >= 1 && res.count >= 1) ? 1 : 0;
+  var desiredExtra = n - desiredFeel;
+  var cur;
+  if (desiredFeel !== rec.df) {
+    cur = getFeelState(ym, p.d, 0);
+    if (desiredFeel === 1) {
+      if (cur === null) { setFeelState(ym, p.d, 0, 'done'); rec.af = 1; }   /* 手動の記録があれば触らない */
+    } else {
+      if (rec.af === 1 && cur === 'done') setFeelState(ym, p.d, 0, null);
+      rec.af = 0;
+    }
+    rec.df = desiredFeel; changed++;
+  }
+  if (desiredExtra !== rec.dx) {
+    var curExtra = getExtraCount(ym, p.d);
+    var manual = Math.max(0, curExtra - rec.ax);           /* 自分で足した分以外 = 本人が入れた分 */
+    var ours = Math.max(0, desiredExtra - manual);
+    setExtraCount(ym, p.d, manual + ours);
+    rec.ax = ours; rec.dx = desiredExtra; changed++;
+  }
+  state.exercise.mailSync[ds] = rec;
   return changed;
+}
+/* その日の記録のうち、メールの予約では説明できない回数(= 本人が手で足した分) */
+function manualFeelSurplus(ds) {
+  var p = parseDateStr(ds), ym = ymKey(p.y, p.m), extra = getExtraCount(ym, p.d);
+  var have = (getFeelState(ym, p.d, 0) === 'done' ? 1 : 0) + extra;
+  var mail = feelLessonsOf(ds).filter(function (l) { return l.done && !l.ng; }).length;
+  return Math.min(extra, Math.max(0, have - mail));
+}
+/* 終わったレッスンを1回押す = 無断キャンセル。もう一度押すと「受けた」に戻る */
+function toggleFeelNoShow(ds, start) {
+  var p = parseDateStr(ds), ym = ymKey(p.y, p.m), surplus = manualFeelSurplus(ds);
+  var ng = (state.exercise.noShow[ds] || []).slice(), i = ng.indexOf(start), on = i < 0;
+  if (on) ng.push(start); else ng.splice(i, 1);
+  if (ng.length) state.exercise.noShow[ds] = ng; else delete state.exercise.noShow[ds];
+  var rec = state.exercise.mailSync[ds] || (state.exercise.mailSync[ds] = { df: 0, dx: 0, af: 0, ax: 0 });
+  /* いったん外してメールの回に合わせ直す。手で足した分(surplus)は残す */
+  if (getFeelState(ym, p.d, 0) !== null) setFeelState(ym, p.d, 0, null);
+  if (getExtraCount(ym, p.d) > 0) setExtraCount(ym, p.d, 0);
+  rec.df = rec.dx = rec.af = rec.ax = 0;
+  applyMailDay(ds);
+  if (surplus > 0) setExtraCount(ym, p.d, getExtraCount(ym, p.d) + surplus);
+  saveState();
+  return on;
 }
 function syncFeelcycleFromMail() {
   var nowMs = Date.now();
@@ -8083,9 +8117,9 @@ function syncFeelcycleFromMail() {
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (data) {
       var n = applyFeelcycleMailSync(data);
-      if (n > 0) {
-        try { updateExerciseCounts(); render(); } catch (e) { /* 描画に失敗しても記録は保存済み */ }
-        toast('FEELCYCLEのメールから ' + n + ' 件を反映しました');
+      if (n !== 0) {
+        try { updateExerciseCounts(); render(); if ($('sheet-exercise').classList.contains('open')) renderExercise(); } catch (e) { /* 描画に失敗しても記録は保存済み */ }
+        if (n > 0) toast('FEELCYCLEのメールから ' + n + ' 件を反映しました');
       }
     })
     .catch(function () { /* 読めなくても何もしない(オフライン・ファイル未作成) */ });
