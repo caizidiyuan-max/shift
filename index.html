@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- shift-calendar build 2026-12-25-23 -->
+<!-- shift-calendar build 2026-12-29-24 -->
 <!-- 版番号の「正」は JavaScript の APP_BUILD。設定画面の表示はそこから出しているので、
      番号を上げるときは APP_BUILD と上の行の2つをそろえる(表示は増やさない) -->
 <html lang="ja">
@@ -355,8 +355,11 @@
   /* ===== 筋トレ記録(運動予定シートの上に重なる) ===== */
   /* 部位ごとに色つきの枠で囲み、大きい名前を付ける(2026-12-25) */
   .mex-group { --h: 35; margin: 0 0 12px; padding: 0 10px 10px; border: 2px solid hsl(var(--h) 55% 45%); border-radius: var(--radius-m); overflow: hidden; }
-  .mex-group.off { filter: grayscale(1); opacity: .5; }
-  .mex-group-head { margin: 0 -10px 10px; padding: 5px 12px; background: hsl(var(--h) 70% 72%); color: #050A12; font-size: 18px; font-weight: 700; line-height: 1.3; }
+  .mex-ago { font-size: 14px; white-space: nowrap; }
+  .mex-group.off { filter: grayscale(1); }
+  .mex-group.off .mex-btn-list { opacity: .5; }
+  .mex-group.off .mex-group-head { opacity: .7; }   /* 時間の数字は読めるように残す */
+  .mex-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 -10px 10px; padding: 5px 12px; background: hsl(var(--h) 70% 72%); color: #050A12; font-size: 18px; font-weight: 700; line-height: 1.3; }
   .mex-btn-list { display: flex; flex-wrap: wrap; gap: 8px; }
   .mex-break { flex: 0 0 100%; height: 0; margin-top: -8px; }
   .mex-group .mex-btn { flex: 0 0 auto; min-height: 44px; padding: 4px 12px; text-align: left; border-radius: var(--radius-m); font-size: 14px; line-height: 1.35;
@@ -1058,7 +1061,7 @@
 /* 版番号(2026-10-03 追加。前回の問題7)。設定画面の一番下にこの文字を出すので、
    スマホだけで「今入っているのがどの版か」を確かめられる。
    番号を上げるときは、ここと 2行目の HTML コメントの2つをそろえる */
-var APP_BUILD = '2026-12-25-23';
+var APP_BUILD = '2026-12-29-24';
 var STORE_KEY = 'shift-calendar-v1';
 
 /* 筋トレ種目マスタ(2026-08-13 は7種、2026-11-26 に3種追加で10種 追加。計画.md 10-7・10-8)。
@@ -4980,6 +4983,14 @@ function mexSubPartOf(def) {
   return m ? m[1] : '';
 }
 
+/* 記録画面の見出しに出す「○時間前」(2026-12-29)。24時間以上なら日数も添える。
+   その日の記録は数えない = トレーニング中に種目を足しても、前回からの時間のまま */
+function mexPartAgo(r) {
+  if (!r) return '';
+  if (r.ds === null) return '前回の記録なし';
+  var hrs = Math.floor(Math.max(0, Date.now() - r.ts) / 3600000), days = Math.floor(hrs / 24);
+  return '前回 ' + (hrs < 1 ? '1時間以内' : (r.exact ? '' : '約') + hrs + '時間前') + (days ? '(' + days + '日' + (hrs % 24 ? hrs % 24 + '時間' : '') + ')' : '');
+}
 function renderMexExerciseButtons() {
   var list = $('mex-btn-list');
   list.textContent = '';
@@ -4991,6 +5002,8 @@ function renderMexExerciseButtons() {
   /* その日の部位だけ色を残し、ほかはグレーにする(押せるのはそのまま。2026-12-25)。
      記録があれば記録した部位、無ければ予定の部位。どちらも無い日は全部に色を付ける */
   var todays = (loggedMusclePartsOf(mexState.dateStr) || recommendMusclePart(mexState.dateStr)).split('・');
+  /* 過ぎた日をあとから入れるときは、今からの時間を出しても意味がないので出さない */
+  var last = mexState.dateStr >= todayDateStr() ? getMusclePartLastInfo(mexState.dateStr) : [];
   groups.forEach(function (defs, gi) {
     if (!defs.length) return;
     var g = MEX_GROUPS[gi];
@@ -5001,6 +5014,10 @@ function renderMexExerciseButtons() {
     var head = document.createElement('div');
     head.className = 'mex-group-head';
     head.textContent = g.label;
+    var ago = document.createElement('span');
+    ago.className = 'mex-ago';
+    ago.textContent = mexPartAgo(last[gi]);
+    head.appendChild(ago);
     box.appendChild(head);
     var row = document.createElement('div');
     row.className = 'mex-btn-list';
@@ -5505,10 +5522,11 @@ function scheduleSummaryFor(day) {
    記録した種目の部位(MEX_GROUPS)から求めるので、新しい入力は要らない。
    時刻(at)の無い記録(古い記録・あとから入れた過去の日)は、朝・指定なし=8時、夜=19時とみなし、
    exact:false にして画面では「約」を付ける */
-function getMusclePartLastInfo() {
+function getMusclePartLastInfo(beforeDs) {   /* beforeDs を渡すと、その日より前の記録だけで調べる */
   var res = [];
   for (var g = 0; g < 3; g++) res.push({ g: g, ds: null, ts: 0, exact: false });
   Object.keys(state.exercise.log).forEach(function (ds) {
+    if (beforeDs && ds >= beforeDs) return;
     var mo = state.exercise.log[ds];
     var p = parseDateStr(ds);
     Object.keys(mo).forEach(function (sess) {
