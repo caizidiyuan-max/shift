@@ -3392,7 +3392,11 @@ function render() {
           if (stamped.indexOf(s) < 0 && !(def && def.type === 'daily')) stamped.push(s);
         });
         stamped.forEach(function (s) { items.push({ text: cellShort(s), color: '', cls: '' }); names.push(s); });
-        items.slice(0, 2).forEach(function (it) {
+        /* スタンプ・繰り返し予定が2つ以上ある日は、朝晩のフィールと筋トレの印を出さず、
+           その行を予定に回して3件まで見せる(2026-12-29)。運動の中身は運動予定シートで見られる */
+        var manyPlans = stamped.length >= 2;
+        var maxItems = manyPlans ? 3 : 2;
+        items.slice(0, maxItems).forEach(function (it) {
           var line = document.createElement('div');
           line.className = 'cell-item' + it.cls;
           var t = document.createElement('span');
@@ -3400,10 +3404,10 @@ function render() {
           t.textContent = it.text;
           cell.appendChild(put(line, [it.cls ? null : colorDot(it.color), t]));   /* シフトは点ではなく背景の色で見分ける */
         });
-        if (items.length > 2) {
+        if (items.length > maxItems) {
           var more = document.createElement('div');
           more.className = 'cell-more';
-          more.textContent = '+' + (items.length - 2);
+          more.textContent = '+' + (items.length - maxItems);
           cell.appendChild(more);
         }
         if (hasNote) {
@@ -3412,7 +3416,7 @@ function render() {
           cell.appendChild(noteMark);
           names.push('メモあり');
         }
-        var exLine = buildCellExerciseLine(ym, dayNum, sh);
+        var exLine = manyPlans ? null : buildCellExerciseLine(ym, dayNum, sh);
         if (exLine) { cell.appendChild(exLine); names.push(exLine.spoken); }
         cell.setAttribute('aria-label', cur.m + '月' + dayNum + '日 ' + names.join('、'));
       } catch (e) { /* このマスは日付だけ表示して続行 */ }
@@ -3453,6 +3457,17 @@ $('name-banner-btn').addEventListener('click', function () {
 
 var WEEK_JA = ['日', '月', '火', '水', '木', '金', '土'];
 
+/* その日に手で押したスタンプを、スタンプ編集の並び順で返す */
+function dayStampLabels(ym, d) {
+  var arr = (state.stamps[ym] || {})[String(d)];
+  if (!Array.isArray(arr)) return [];
+  var order = {};
+  state.stampDefs.forEach(function (def, n) { order[def.label] = n; });
+  return arr.filter(function (s) { return typeof s === 'string'; }).sort(function (a, b) {
+    return (order.hasOwnProperty(a) ? order[a] : 9999) - (order.hasOwnProperty(b) ? order[b] : 9999);
+  });
+}
+
 function renderDayInfo() {
   if (!selected || selected.y !== cur.y || selected.m !== cur.m) {
     $('di-date').textContent = cur.y + '年' + cur.m + '月';
@@ -3477,6 +3492,15 @@ function renderDayInfo() {
     /* その日の繰り返し予定(在庫〆日・発注など)も見せる */
     var recur = recurringLabelsFor(selected.y, selected.m, selected.d);
     var info = [parts.join(' / ')];
+    /* その日に押したスタンプを名前で見せる(2026-12-29)。下のチップ列は横に長く、
+       押したものがスクロールしないと見えないため */
+    var dayStamps = dayStampLabels(ym, selected.d);
+    if (dayStamps.length) {
+      info.push('  ', ic('star'), ' ' + dayStamps.map(function (s) {
+        var def = findStampDef(s);
+        return (def && def.icon ? def.icon : '') + s;
+      }).join('・'));
+    }
     if (recur.length) {
       /* 絵文字はユーザーが決めた予定の印なので、詳細ではそのまま見せる */
       info.push('  ', ic('repeat'), ' ' + recur.map(function (r) {
@@ -3623,6 +3647,8 @@ $('di-info').addEventListener('click', function () {
   var sh = normShift((state.shifts[ym] || {})[String(selected.d)]);
   var myNote = getNote(ym, selected.d);
   var lines = [selected.m + '/' + selected.d + ' の詳細', ''];
+  var st = dayStampLabels(ym, selected.d);
+  if (st.length) lines.push('【スタンプ】', st.join('\n'), '');
   var rec = recurringLabelsFor(selected.y, selected.m, selected.d);
   if (rec.length) lines.push('【繰り返し予定】', rec.join('\n'), '');
   if (sh && sh.memo) lines.push('【シフト表の補足】', sh.memo, '');
